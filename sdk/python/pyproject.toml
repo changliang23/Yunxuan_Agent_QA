@@ -1,0 +1,16 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "yunxuan-qa"
+version = "0.1.0"
+description = "Yunxuan Agent QA 官方 Python 接入包：三行代码上报 Agent 执行轨迹"
+readme = "README.md"
+requires-python = ">=3.9"
+license = { text = "MIT" }
+authors = [{ name = "Yunxuan" }]
+keywords = ["agent", "qa", "evaluation", "llm", "quality-gate"]
+
+[tool.setuptools]
+packages = ["yunxuan_qa"]

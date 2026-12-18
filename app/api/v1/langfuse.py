@@ -1,0 +1,88 @@
+"""Langfuse connector API：从 Langfuse 导入 trace。"""
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel, Field
+from sqlalchemy.orm import Session
+
+from app.api.deps import get_current_tenant
+from app.database import get_db
+from app.models import Trace, TraceSpan, Tenant
+from app.services.langfuse_connector import fetch_traces_from_langfuse
+from app.services.monitoring import compute_quality_score
+
+router = APIRouter(prefix="/langfuse", tags=["langfuse"])
+
+
+class LangfuseImportIn(BaseModel):
+    public_key: str = Field(description="Langfuse public key")
+    secret_key: str = Field(description="Langfuse secret key")
+    host: str | None = Field(default=None, description="Langfuse host，默认用配置里的")
+    limit: int = Field(default=50, ge=1, le=100)
+
+
+@router.post("/import")
+async def import_from_langfuse(
+    payload: LangfuseImportIn,
+    tenant: Tenant = Depends(get_current_tenant),
+    db: Session = Depends(get_db),
+):
+    """从 Langfuse 拉最近 N 条 trace 导入到本系统。"""
+    try:
+        traces = await fetch_traces_from_langfuse(
+            public_key=payload.public_key,
+            secret_key=payload.secret_key,
+            host=payload.host,
+            limit=payload.limit,
+        )
+    except httpx.HTTPError as e:
+        raise HTTPException(502, f"Langfuse API 调用失败: {e}")
+
+    imported = 0
+    skipped = 0
+    for t in traces:
+        # 幂等：同 external_id 跳过
+        existing = (
+            db.query(Trace)
+            .filter(Trace.tenant_id == tenant.id, Trace.external_id == t["external_id"])
+            .first()
+        )
+        if existing:
+            skipped += 1
+            continue
+
+        trace = Trace(
+            tenant_id=tenant.id,
+            external_id=t["external_id"],
+            user_query=t["user_query"],
+            final_answer=t["final_answer"],
+            status=t["status"],
+            model=t["model"],
+            total_tokens=t["total_tokens"],
+            total_cost_usd=t["total_cost_usd"],
+            duration_ms=t["duration_ms"],
+        )
+        db.add(trace)
+        db.flush()
+
+        for span in t["spans"]:
+            db.add(TraceSpan(
+                trace_id=trace.id,
+                sequence=span["sequence"],
+                span_type=span["span_type"],
+                name=span["name"],
+                input=span["input"],
+                output=span["output"],
+                latency_ms=span["latency_ms"],
+                tokens=span["tokens"],
+                error=span["error"],
+            ))
+
+        db.flush()
+        trace.quality_score = compute_quality_score(trace)
+        imported += 1
+
+    db.commit()
+    return {
+        "imported": imported,
+        "skipped": skipped,
+        "total_fetched": len(traces),
+    }

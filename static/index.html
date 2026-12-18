@@ -1,0 +1,1179 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Yunxuan Agent QA</title>
+<style>
+  :root {
+    --primary: #22c55e;
+    --primary-hover: #16a34a;
+    --primary-active: #15803d;
+    --sidebar-bg: #0f172a;
+    --sidebar-text: #94a3b8;
+    --sidebar-active-bg: rgba(34, 197, 94, 0.15);
+    --bg: #f8fafc;
+    --card-bg: #ffffff;
+    --border: #e2e8f0;
+    --border-light: #f1f5f9;
+    --text: #0f172a;
+    --text-secondary: #475569;
+    --text-tertiary: #64748b;
+    --success: #22c55e;
+    --error: #ef4444;
+    --warning: #f59e0b;
+    --info: #0ea5e9;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    font-size: 14px;
+    line-height: 1.6;
+  }
+  a { color: var(--primary); text-decoration: none; }
+  .layout { display: flex; min-height: 100vh; }
+  .sidebar {
+    width: 220px;
+    background: var(--sidebar-bg);
+    color: var(--sidebar-text);
+    flex-shrink: 0;
+    display: flex;
+    flex-direction: column;
+    position: fixed;
+    top: 0; bottom: 0; left: 0;
+  }
+  .logo {
+    padding: 16px 20px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    border-bottom: 1px solid rgba(255,255,255,0.06);
+  }
+  .logo img { height: 32px; width: auto; flex-shrink: 0; }
+  .logo-text { color: #fff; font-size: 15px; font-weight: 600; white-space: nowrap; }
+  .logo-text span { color: var(--primary); }
+  .menu { flex: 1; padding: 12px 0; }
+  .menu-item {
+    display: flex; align-items: center; gap: 10px;
+    padding: 11px 24px;
+    cursor: pointer;
+    color: var(--sidebar-text);
+    transition: all 0.15s;
+    font-size: 14px;
+  }
+  .menu-item:hover { color: #fff; background: rgba(255,255,255,0.04); }
+  .menu-item.active {
+    color: var(--primary);
+    background: var(--sidebar-active-bg);
+    border-right: 3px solid var(--primary);
+  }
+  .menu-icon { width: 18px; text-align: center; }
+  .menu-group {
+    padding: 18px 24px 6px;
+    font-size: 11px;
+    color: rgba(255,255,255,0.3);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+  }
+  .main {
+    margin-left: 220px;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+  .topbar {
+    background: var(--card-bg);
+    padding: 12px 24px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    position: sticky;
+    top: 0;
+    z-index: 10;
+  }
+  .topbar h1 { font-size: 16px; font-weight: 600; }
+  .topbar-right { display: flex; align-items: center; gap: 12px; }
+  .api-key-input {
+    padding: 6px 12px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    font-size: 13px;
+    width: 260px;
+    font-family: "JetBrains Mono", monospace;
+  }
+  .content { padding: 24px; flex: 1; }
+  .stat-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 16px;
+    margin-bottom: 24px;
+  }
+  .stat-card {
+    background: var(--card-bg);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 20px;
+  }
+  .stat-label { color: var(--text-tertiary); font-size: 13px; margin-bottom: 8px; }
+  .stat-value { font-size: 28px; font-weight: 600; color: var(--text); }
+  .stat-value.success { color: var(--success); }
+  .stat-value.error { color: var(--error); }
+  .stat-value.warning { color: var(--warning); }
+  .card {
+    background: var(--card-bg);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 20px;
+    margin-bottom: 16px;
+  }
+  .card-title {
+    font-size: 15px;
+    font-weight: 600;
+    margin-bottom: 16px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  table { width: 100%; border-collapse: collapse; }
+  th, td {
+    text-align: left;
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--border-light);
+    font-size: 13px;
+  }
+  th { color: var(--text-tertiary); font-weight: 500; background: #fafbfc; }
+  tr:hover td { background: #f8fafc; }
+  tr.clickable { cursor: pointer; }
+  .tag {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 4px;
+    font-size: 12px;
+    font-weight: 500;
+  }
+  .tag-success { background: #dcfce7; color: #166534; }
+  .tag-error { background: #fee2e2; color: #991b1b; }
+  .tag-warning { background: #fef3c7; color: #92400e; }
+  .tag-info { background: #e0f2fe; color: #075985; }
+  .progress {
+    width: 120px;
+    height: 6px;
+    background: var(--border-light);
+    border-radius: 3px;
+    overflow: hidden;
+    display: inline-block;
+    vertical-align: middle;
+    margin-right: 8px;
+  }
+  .progress-bar { height: 100%; background: var(--success); border-radius: 3px; }
+  .progress-bar.error { background: var(--error); }
+  .progress-bar.warning { background: var(--warning); }
+  .bar-chart {
+    display: flex;
+    align-items: flex-end;
+    gap: 12px;
+    height: 160px;
+    padding: 12px 0;
+  }
+  .bar-wrapper {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+  }
+  .bar {
+    width: 100%;
+    max-width: 40px;
+    background: var(--primary);
+    border-radius: 4px 4px 0 0;
+    transition: all 0.3s;
+    position: relative;
+  }
+  .bar:hover { opacity: 0.85; }
+  .bar.zero { background: var(--error); }
+  .bar-label { font-size: 11px; color: var(--text-tertiary); }
+  .bar-value { font-size: 11px; font-weight: 600; color: var(--text); }
+  .btn {
+    padding: 6px 14px;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    background: #fff;
+    cursor: pointer;
+    font-size: 13px;
+    transition: all 0.15s;
+  }
+  .btn:hover { border-color: var(--primary); color: var(--primary); }
+  .btn-primary { background: var(--primary); color: #fff; border-color: var(--primary); }
+  .btn-primary:hover { background: var(--primary-hover); color: #fff; }
+  .btn-danger { color: var(--error); border-color: var(--error); }
+  .btn-danger:hover { background: var(--error); color: #fff; }
+  .form-group { margin-bottom: 12px; }
+  .form-label { display: block; font-size: 13px; color: var(--text-secondary); margin-bottom: 4px; }
+  .form-input, .form-textarea {
+    width: 100%;
+    padding: 8px 12px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    font-size: 13px;
+    font-family: inherit;
+  }
+  .form-textarea { min-height: 70px; resize: vertical; }
+  .tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--border); margin-bottom: 16px; }
+  .tab {
+    padding: 8px 16px;
+    cursor: pointer;
+    color: var(--text-tertiary);
+    border-bottom: 2px solid transparent;
+    margin-bottom: -1px;
+    font-size: 13px;
+  }
+  .tab.active { color: var(--primary); border-bottom-color: var(--primary); font-weight: 500; }
+  .empty { text-align: center; padding: 48px; color: var(--text-tertiary); }
+  .toast {
+    position: fixed;
+    top: 20px; right: 20px;
+    padding: 12px 20px;
+    border-radius: 8px;
+    color: #fff;
+    font-size: 13px;
+    z-index: 1000;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+  }
+  .toast-error { background: var(--error); }
+  .toast-success { background: var(--success); }
+  .back-link {
+    display: inline-block;
+    margin-bottom: 16px;
+    color: var(--text-tertiary);
+    cursor: pointer;
+    font-size: 13px;
+  }
+  .back-link:hover { color: var(--primary); }
+  .modal-mask {
+    position: fixed; inset: 0;
+    background: rgba(0,0,0,0.4);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 100;
+  }
+  .modal {
+    background: #fff;
+    border-radius: 12px;
+    padding: 24px;
+    width: 520px;
+    max-width: 90vw;
+    max-height: 90vh;
+    overflow-y: auto;
+  }
+  .modal-title { font-size: 16px; font-weight: 600; margin-bottom: 16px; }
+  .modal-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 16px; }
+  pre.code {
+    background: #f8fafc;
+    padding: 8px 12px;
+    border-radius: 6px;
+    font-size: 12px;
+    font-family: "JetBrains Mono", monospace;
+    overflow-x: auto;
+    white-space: pre-wrap;
+    word-break: break-all;
+    color: var(--text-secondary);
+  }
+</style>
+</head>
+<body>
+<div class="layout">
+  <aside class="sidebar">
+    <div class="logo">
+      <img src="/static/logo.svg" alt="Yunxuan" />
+      <div class="logo-text">Yunxuan <span>Agent QA</span></div>
+    </div>
+    <nav class="menu">
+      <div class="menu-group">Core</div>
+      <div class="menu-item" data-route="#/dashboard"><span class="menu-icon">🚀</span>Release Gate</div>
+      <div class="menu-item" data-route="#/golden"><span class="menu-icon">🏷</span>Golden Cases</div>
+      <div class="menu-item" data-route="#/runs"><span class="menu-icon">📝</span>Eval Runs</div>
+      <div class="menu-item" data-route="#/badcases"><span class="menu-icon">⚠</span>Bad Cases</div>
+      <div class="menu-group">Advanced</div>
+      <div class="menu-item" data-route="#/schedules"><span class="menu-icon">⏰</span>Scheduled Regression</div>
+      <div class="menu-item" data-route="#/templates"><span class="menu-icon">📚</span>Industry Templates</div>
+      <div class="menu-item" data-route="#/synthetic"><span class="menu-icon">✨</span>Synthetic Generation</div>
+      <div class="menu-item" data-route="#/demo"><span class="menu-icon">🎮</span>Demo</div>
+    </nav>
+  </aside>
+  <div class="main">
+    <header class="topbar">
+      <h1 id="page-title">Release Gate</h1>
+      <div class="topbar-right">
+        <input id="api-key" class="api-key-input" type="password" placeholder="API Key (Bearer token)" />
+      </div>
+    </header>
+    <main class="content" id="content"></main>
+  </div>
+</div>
+<div id="modal-root"></div>
+
+<script>
+// ============== API Client ==============
+const API = {
+  key: localStorage.getItem('qa_api_key') || '',
+  async req(path, opts = {}) {
+    if (!this.key) {
+      this.key = document.getElementById('api-key').value;
+      localStorage.setItem('qa_api_key', this.key);
+    }
+    const res = await fetch(path, {
+      ...opts,
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${this.key}`,
+        ...(opts.headers || {}),
+      },
+    });
+    if (res.status === 401 || res.status === 422) {
+      toast('API key missing or invalid', 'error');
+      throw new Error('unauthorized');
+    }
+    if (!res.ok) {
+      const text = await res.text();
+      toast(`Request failed: ${res.status} ${text.slice(0, 100)}`, 'error');
+      throw new Error(text);
+    }
+    const ct = res.headers.get('content-type') || '';
+    return ct.includes('json') ? res.json() : res.text();
+  },
+  get(path) { return this.req(path); },
+  post(path, body) { return this.req(path, { method: 'POST', body: JSON.stringify(body) }); },
+  delete(path) { return this.req(path, { method: 'DELETE' }); },
+};
+
+document.getElementById('api-key').value = API.key;
+document.getElementById('api-key').addEventListener('change', (e) => {
+  API.key = e.target.value;
+  localStorage.setItem('qa_api_key', API.key);
+  route();
+});
+
+// ============== Toast ==============
+function toast(msg, type = 'info') {
+  const div = document.createElement('div');
+  div.className = `toast toast-${type}`;
+  div.textContent = msg;
+  document.body.appendChild(div);
+  setTimeout(() => div.remove(), 3000);
+}
+
+// ============== Demo ==============
+async function renderDemo() {
+  const c = document.getElementById('content');
+  c.innerHTML = `
+    <div class="card" style="background:linear-gradient(135deg,#1e3a5f,#0f172a);border:none;color:#fff;margin-bottom:16px">
+      <div style="font-size:20px;font-weight:700;margin-bottom:8px">🎮 Demo mode</div>
+      <div style="font-size:14px;color:#94a3b8;margin-bottom:16px">
+        No signup, no API key. Try the release gate directly.<br>
+        Data comes from our own multi-agent system (18 real scenarios).
+      </div>
+      <button class="btn btn-primary" style="font-size:16px;padding:12px 28px" onclick="runDemoGate()">🚀 Run the gate (~30s)</button>
+      <div id="demo-result" style="margin-top:20px"></div>
+    </div>
+    <div class="card">
+      <div class="card-title">What you can do with this</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px">
+        <div>
+          <div style="font-weight:600;margin-bottom:6px">✅ Pre-ship quality gate</div>
+          <div style="color:var(--text-secondary);font-size:13px">Change a prompt or swap a model, get go/no-go in 30s. Hard rules + LLM-as-judge.</div>
+        </div>
+        <div>
+          <div style="font-weight:600;margin-bottom:6px">📈 Runtime monitoring</div>
+          <div style="color:var(--text-secondary);font-size:13px">Hallucination / tool-failure drift alerts at ±2σ. Pushes to Slack on breach.</div>
+        </div>
+        <div>
+          <div style="font-weight:600;margin-bottom:6px">📚 Industry templates</div>
+          <div style="color:var(--text-secondary);font-size:13px">50 customer-service golden cases out of the box — tone, hallucination, compliance, refunds.</div>
+        </div>
+        <div>
+          <div style="font-weight:600;margin-bottom:6px">🔗 CI/CD block</div>
+          <div style="color:var(--text-secondary);font-size:13px">GitHub Action reads exit_code. Failure = red pipeline = blocked merge.</div>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+async function runDemoGate() {
+  const resultDiv = document.getElementById('demo-result');
+  resultDiv.innerHTML = '<div style="color:#94a3b8">⏳ Evaluating (LLM judge ~20-30s)...</div>';
+  try {
+    const res = await fetch('/api/v1/demo/gate', { method: 'POST' }).then(r => r.json());
+    const badge = res.go
+      ? '<span style="display:inline-block;padding:6px 16px;background:#22c55e;color:#fff;border-radius:6px;font-weight:700">✅ GO</span>'
+      : '<span style="display:inline-block;padding:6px 16px;background:#ef4444;color:#fff;border-radius:6px;font-weight:700">🚫 NO-GO</span>';
+    const failRows = (res.failures || []).map(f => `
+      <tr>
+        <td><code>${escapeHtml(f.slug)}</code></td>
+        <td><span class="tag tag-info">${escapeHtml(f.category || '')}</span></td>
+        <td style="font-size:12px;color:#ef4444">${escapeHtml(f.reason || '')}</td>
+      </tr>
+    `).join('');
+    resultDiv.innerHTML = `
+      <div style="background:rgba(255,255,255,0.05);border-radius:8px;padding:16px">
+        <div style="display:flex;align-items:center;gap:12px;margin-bottom:12px">
+          ${badge}
+          <span style="font-size:14px;color:#94a3b8">Pass rate ${(res.summary.pass_rate * 100).toFixed(0)}% (${res.summary.passed}/${res.summary.total})</span>
+        </div>
+        ${res.failures && res.failures.length ? `
+          <div style="font-size:13px;color:#94a3b8;margin-bottom:8px">Failures:</div>
+          <table style="width:100%;font-size:13px">
+            <thead><tr style="color:#94a3b8"><th>Scenario</th><th>Category</th><th>Reason</th></tr></thead>
+            <tbody>${failRows}</tbody>
+          </table>
+        ` : '<div style="color:#22c55e">All passed 🎉</div>'}
+        <div style="margin-top:16px;font-size:12px;color:#64748b">${escapeHtml(res.message || '')}</div>
+      </div>
+    `;
+  } catch (e) {
+    resultDiv.innerHTML = `<div style="color:#ef4444">Failed to load: ${escapeHtml(e.message)}</div>`;
+  }
+}
+
+// ============== Router ==============
+const routes = {
+  '#/dashboard': { title: 'Release Gate', render: renderDashboard },
+  '#/runs': { title: 'Eval Runs', render: renderRuns },
+  '#/runs/:id': { title: 'Run Detail', render: renderRunDetail },
+  '#/golden': { title: 'Golden Cases', render: renderGolden },
+  '#/badcases': { title: 'Bad Cases', render: renderBadCases },
+  '#/schedules': { title: 'Scheduled Regression', render: renderSchedules },
+  '#/templates': { title: 'Industry Templates', render: renderTemplates },
+  '#/synthetic': { title: 'Synthetic Generation', render: renderSynthetic },
+  '#/demo': { title: 'Demo · No signup', render: renderDemo },
+};
+
+function parseRoute() {
+  const raw = location.hash || '#/dashboard';
+  const hash = raw.split('?')[0] || '#/dashboard';
+  for (const pattern of Object.keys(routes)) {
+    if (pattern === hash) return { pattern, params: {} };
+    const parts = pattern.split('/');
+    const hashParts = hash.split('/');
+    if (parts.length !== hashParts.length) continue;
+    const params = {};
+    let match = true;
+    for (let i = 0; i < parts.length; i++) {
+      if (parts[i].startsWith(':')) params[parts[i].slice(1)] = hashParts[i];
+      else if (parts[i] !== hashParts[i]) { match = false; break; }
+    }
+    if (match) return { pattern, params };
+  }
+  return { pattern: '#/dashboard', params: {} };
+}
+
+function route() {
+  const { pattern, params } = parseRoute();
+  const r = routes[pattern];
+  document.getElementById('page-title').textContent = r.title;
+  document.querySelectorAll('.menu-item').forEach(el => {
+    el.classList.toggle('active', el.dataset.route === pattern || (pattern.startsWith('#/runs') && el.dataset.route === '#/runs'));
+  });
+  r.render(params);
+}
+
+window.addEventListener('hashchange', route);
+document.querySelectorAll('.menu-item').forEach(el => {
+  el.addEventListener('click', () => { location.hash = el.dataset.route; });
+});
+
+// ============== Helpers ==============
+function fmtNum(n, digits = 2) {
+  if (n == null) return '-';
+  return Number(n).toFixed(digits);
+}
+function fmtPct(n) {
+  if (n == null) return '-';
+  return (Number(n) * 100).toFixed(1) + '%';
+}
+function passBar(rate) {
+  const pct = (Number(rate) * 100).toFixed(0);
+  const cls = rate >= 0.9 ? '' : rate >= 0.75 ? 'warning' : 'error';
+  return `<span class="progress"><span class="progress-bar ${cls}" style="width:${pct}%"></span></span>${fmtPct(rate)}`;
+}
+function escapeHtml(s) {
+  if (s == null) return '';
+  return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+function fmtDate(s) {
+  if (!s) return '-';
+  return new Date(s).toLocaleString('en-US', { hour12: false });
+}
+
+// ============== Views ==============
+async function renderDashboard() {
+  const c = document.getElementById('content');
+  c.innerHTML = '<div class="empty">Loading...</div>';
+  try {
+    const [runs, compare, daily, drift] = await Promise.all([
+      API.get('/api/v1/evaluations/runs?limit=20'),
+      API.get('/api/v1/evaluations/compare').catch(() => []),
+      API.get('/api/v1/monitoring/daily?days=14').catch(() => []),
+      API.get('/api/v1/monitoring/drift').catch(() => ({ drift: false })),
+    ]);
+
+    const gateBanner = `
+      <div class="card" style="background:linear-gradient(135deg,#0f172a,#1e293b);border:none;color:#fff;margin-bottom:16px">
+        <div style="display:flex;align-items:center;justify-content:space-between">
+          <div>
+            <div style="font-size:18px;font-weight:600;margin-bottom:4px">🚀 One-call release gate</div>
+            <div style="font-size:13px;color:#94a3b8">After a prompt change or before shipping, pull recent traces and get go/no-go in 30s.</div>
+          </div>
+          <button class="btn btn-primary" style="font-size:15px;padding:10px 24px" onclick="runGate()">▶ Run release gate</button>
+        </div>
+        <div id="gate-result" style="margin-top:16px"></div>
+      </div>
+    `;
+    const totalRuns = runs.length;
+    const avgPass = totalRuns ? runs.reduce((s, r) => s + Number(r.pass_rate), 0) / totalRuns : 0;
+    const avgLatency = totalRuns ? runs.reduce((s, r) => s + Number(r.avg_latency_ms || 0), 0) / totalRuns : 0;
+    const totalCases = runs.reduce((s, r) => s + r.total, 0);
+
+    const trend = [...runs].reverse();
+    const barsHtml = trend.map(r => {
+      const h = Math.max(4, Number(r.pass_rate) * 140);
+      const cls = r.pass_rate < 0.01 ? 'zero' : '';
+      return `<div class="bar-wrapper">
+        <div class="bar-value">${fmtPct(r.pass_rate)}</div>
+        <div class="bar ${cls}" style="height:${h}px" title="${escapeHtml(r.name)}"></div>
+        <div class="bar-label">#${r.id}</div>
+      </div>`;
+    }).join('');
+
+    const recentRows = runs.slice(0, 5).map(r => `
+      <tr class="clickable" onclick="location.hash='#/runs/${r.id}'">
+        <td>#${r.id}</td>
+        <td>${escapeHtml(r.name || '')}</td>
+        <td>${r.total}</td>
+        <td>${passBar(r.pass_rate)}</td>
+        <td>${fmtNum(r.avg_latency_ms, 0)}ms</td>
+        <td>${fmtDate(r.created_at)}</td>
+      </tr>
+    `).join('');
+
+    const dailyHtml = daily.length ? (() => {
+      const points = daily.map(d => {
+        const h = Math.max(4, d.avg_quality * 120);
+        const color = d.avg_quality >= 0.8 ? '#22c55e' : d.avg_quality >= 0.6 ? '#eab308' : '#ef4444';
+        return `<div class="bar-wrapper" title="${d.day}: quality=${d.avg_quality} err=${d.error_rate}">
+          <div class="bar-value">${d.avg_quality.toFixed(1)}</div>
+          <div class="bar" style="height:${h}px;background:${color}"></div>
+          <div class="bar-label">${d.day.slice(5)}</div>
+        </div>`;
+      }).join('');
+      const driftBadge = drift.drift
+        ? `<div style="margin-top:8px;padding:8px 12px;background:#fef2f2;border:1px solid #fecaca;border-radius:6px;color:#991b1b;font-size:13px">
+            ⚠️ Quality drift: today ${drift.today_value} vs baseline ${drift.baseline_mean} (z=${drift.z_score}, ${drift.direction})
+          </div>`
+        : '';
+      return `<div class="card">
+        <div class="card-title">📈 Runtime quality trend (14 days)</div>
+        <div class="bar-chart">${points}</div>
+        ${driftBadge}
+      </div>`;
+    })() : '';
+
+    const compareHtml = compare.length ? compare.map(m => `
+      <div class="stat-card">
+        <div class="stat-label">${escapeHtml(m.model || 'unknown')}</div>
+        <div class="stat-value">${m.total} traces</div>
+        <div style="color:var(--text-tertiary);font-size:12px;margin-top:4px">
+          avg latency ${fmtNum(m.avg_latency, 0)}ms · avg cost $${fmtNum(m.avg_cost, 4)}
+        </div>
+      </div>
+    `).join('') : '<div class="empty" style="grid-column:1/-1">No cross-model data yet</div>';
+
+    c.innerHTML = `
+      ${gateBanner}
+      ${dailyHtml}
+      <div class="stat-grid">
+        <div class="stat-card">
+          <div class="stat-label">Total eval runs</div>
+          <div class="stat-value">${totalRuns}</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Avg pass rate</div>
+          <div class="stat-value ${avgPass >= 0.9 ? 'success' : avgPass >= 0.75 ? 'warning' : 'error'}">${fmtPct(avgPass)}</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Avg latency</div>
+          <div class="stat-value">${fmtNum(avgLatency, 0)}ms</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Total cases</div>
+          <div class="stat-value">${totalCases}</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">Pass rate trend</div>
+        <div class="bar-chart">${barsHtml || '<div class="empty">No data yet</div>'}</div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">Recent runs <a href="#/runs" style="font-size:12px;font-weight:400">View all →</a></div>
+        <table>
+          <thead><tr><th>#</th><th>Name</th><th>Cases</th><th>Pass rate</th><th>Avg latency</th><th>Time</th></tr></thead>
+          <tbody>${recentRows || '<tr><td colspan="6" class="empty">No data yet</td></tr>'}</tbody>
+        </table>
+      </div>
+
+      <div class="card">
+        <div class="card-title">Cross-model comparison</div>
+        <div class="stat-grid" style="margin-bottom:0">${compareHtml}</div>
+      </div>
+    `;
+  } catch (e) {
+    c.innerHTML = `<div class="empty">Failed to load: ${escapeHtml(e.message)}</div>`;
+  }
+}
+
+async function renderRuns() {
+  const c = document.getElementById('content');
+  c.innerHTML = '<div class="empty">Loading...</div>';
+  try {
+    const runs = await API.get('/api/v1/evaluations/runs?limit=50');
+    const rows = runs.map(r => `
+      <tr class="clickable" onclick="location.hash='#/runs/${r.id}'">
+        <td>#${r.id}</td>
+        <td>${escapeHtml(r.name || '')}</td>
+        <td>${r.passed}/${r.total} pass</td>
+        <td>${passBar(r.pass_rate)}</td>
+        <td>${fmtNum(r.avg_cost_usd, 4)}</td>
+        <td>${fmtNum(r.avg_latency_ms, 0)}ms</td>
+        <td>${fmtDate(r.created_at)}</td>
+      </tr>
+    `).join('');
+    c.innerHTML = `
+      <div class="card">
+        <div class="card-title">All runs (${runs.length})</div>
+        <table>
+          <thead><tr><th>#</th><th>Name</th><th>Passed</th><th>Pass rate</th><th>Avg cost</th><th>Avg latency</th><th>Time</th></tr></thead>
+          <tbody>${rows || '<tr><td colspan="7" class="empty">No data yet</td></tr>'}</tbody>
+        </table>
+      </div>
+    `;
+  } catch (e) {
+    c.innerHTML = `<div class="empty">Failed to load</div>`;
+  }
+}
+
+async function renderRunDetail({ id }) {
+  const c = document.getElementById('content');
+  c.innerHTML = '<div class="empty">Loading...</div>';
+  try {
+    const run = await API.get(`/api/v1/evaluations/runs/${id}`);
+    const rows = (run.results || []).map(r => {
+      const pass = r.passed;
+      return `<tr>
+        <td><span class="tag ${pass ? 'tag-success' : 'tag-error'}">${pass ? 'PASS' : 'FAIL'}</span></td>
+        <td>${escapeHtml(r.golden_slug || r.trace_external_id || '')}</td>
+        <td>${escapeHtml(r.user_query || '')}</td>
+        <td>${escapeHtml(r.model || '-')}</td>
+        <td>${fmtNum(r.latency_ms, 0)}ms</td>
+        <td>${pass ? '-' : `<pre class="code">${escapeHtml(r.failure_reason || '')}</pre>`}</td>
+      </tr>`;
+    }).join('');
+    c.innerHTML = `
+      <a class="back-link" href="#/runs">← Back to eval runs</a>
+      <div class="stat-grid">
+        <div class="stat-card"><div class="stat-label">Run #${run.id}</div><div class="stat-value" style="font-size:18px">${escapeHtml(run.name || '')}</div></div>
+        <div class="stat-card"><div class="stat-label">Pass rate</div><div class="stat-value ${run.pass_rate >= 0.9 ? 'success' : run.pass_rate >= 0.75 ? 'warning' : 'error'}">${fmtPct(run.pass_rate)}</div></div>
+        <div class="stat-card"><div class="stat-label">Passed / Total</div><div class="stat-value">${run.passed}/${run.total}</div></div>
+        <div class="stat-card"><div class="stat-label">Avg latency</div><div class="stat-value">${fmtNum(run.avg_latency_ms, 0)}ms</div></div>
+      </div>
+      <div class="card">
+        <div class="card-title">${run.passed}/${run.total} passed</div>
+        <table>
+          <thead><tr><th>Status</th><th>Case</th><th>User query</th><th>Model</th><th>Latency</th><th>Failure reason</th></tr></thead>
+          <tbody>${rows || '<tr><td colspan="6" class="empty">No results</td></tr>'}</tbody>
+        </table>
+      </div>
+    `;
+  } catch (e) {
+    c.innerHTML = `<div class="empty">Failed to load</div>`;
+  }
+}
+
+async function renderGolden() {
+  const c = document.getElementById('content');
+  c.innerHTML = '<div class="empty">Loading...</div>';
+  try {
+    const cases = await API.get('/api/v1/golden');
+    const rows = cases.map(g => `
+      <tr>
+        <td><code>${escapeHtml(g.slug)}</code></td>
+        <td>${escapeHtml(g.description || '')}</td>
+        <td>${escapeHtml(g.user_query || '')}</td>
+        <td>${(g.expected_tools || []).map(t => `<span class="tag tag-info">${escapeHtml(t)}</span>`).join(' ')}</td>
+        <td>${(g.expected_final_answer_contains || []).map(t => `<span class="tag tag-warning">${escapeHtml(t)}</span>`).join(' ')}</td>
+      </tr>
+    `).join('');
+    c.innerHTML = `
+      <div class="card">
+        <div class="card-title">
+          Golden Cases (${cases.length})
+          <button class="btn btn-primary" onclick="openGoldenModal()">+ New</button>
+        </div>
+        <table>
+          <thead><tr><th>Slug</th><th>Description</th><th>User query</th><th>Expected tools</th><th>Expected keywords</th></tr></thead>
+          <tbody>${rows || '<tr><td colspan="5" class="empty">No golden cases yet</td></tr>'}</tbody>
+        </table>
+      </div>
+      <div id="modal-root"></div>
+    `;
+  } catch (e) {
+    c.innerHTML = `<div class="empty">Loading failed</div>`;
+  }
+}
+
+function openGoldenModal() {
+  const root = document.getElementById('modal-root');
+  root.innerHTML = `
+    <div class="modal-mask" onclick="if(event.target===this)this.remove()">
+      <div class="modal">
+        <div class="modal-title">New Golden Case</div>
+        <div class="form-group"><label class="form-label">Slug (unique id)</label><input id="g-slug" class="form-input" placeholder="code-fix-bug" /></div>
+        <div class="form-group"><label class="form-label">Description</label><input id="g-desc" class="form-input" placeholder="Fix failing test_login" /></div>
+        <div class="form-group"><label class="form-label">User query</label><textarea id="g-query" class="form-textarea" placeholder="Why is test_login failing?"></textarea></div>
+        <div class="form-group"><label class="form-label">Expected tools (comma-separated)</label><input id="g-tools" class="form-input" placeholder="test.run, code.read, code.edit" /></div>
+        <div class="form-group"><label class="form-label">Expected answer keywords (comma-separated)</label><input id="g-keywords" class="form-input" placeholder="fixed, pytest" /></div>
+        <div class="form-group"><label class="form-label">Expected status</label><input id="g-status" class="form-input" value="success" /></div>
+        <div class="form-group">
+          <label class="form-label">LLM Judge criteria (one per line: name | description)</label>
+          <textarea id="g-judge" class="form-textarea" placeholder="Factual accuracy | temperature must match tool response&#10;Tone | never talk back to the user"></textarea>
+          <div style="font-size:11px;color:var(--text-tertiary);margin-top:4px">Leave empty to skip LLM-as-judge</div>
+        </div>
+        <div class="modal-actions">
+          <button class="btn" onclick="document.getElementById('modal-root').innerHTML=''">Cancel</button>
+          <button class="btn btn-primary" onclick="submitGolden()">Create</button>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+async function submitGolden() {
+  const judgeText = document.getElementById('g-judge').value.trim();
+  const judgeCriteria = judgeText
+    ? judgeText.split('\n').map(line => {
+        const [name, desc] = line.split('|').map(s => (s || '').trim());
+        return name ? { name, description: desc || name } : null;
+      }).filter(Boolean)
+    : [];
+  const body = {
+    slug: document.getElementById('g-slug').value.trim(),
+    description: document.getElementById('g-desc').value.trim(),
+    user_query: document.getElementById('g-query').value.trim(),
+    expected_tools: document.getElementById('g-tools').value.split(',').map(s => s.trim()).filter(Boolean),
+    expected_final_answer_contains: document.getElementById('g-keywords').value.split(',').map(s => s.trim()).filter(Boolean),
+    expected_status: document.getElementById('g-status').value.trim() || 'success',
+    expected_judge_criteria: judgeCriteria,
+  };
+  if (!body.slug || !body.user_query) { toast('Slug and user query are required', 'error'); return; }
+  try {
+    await API.post('/api/v1/golden', body);
+    toast('Created', 'success');
+    document.getElementById('modal-root').innerHTML = '';
+    route();
+  } catch (e) {}
+}
+
+async function renderBadCases() {
+  const c = document.getElementById('content');
+  c.innerHTML = '<div class="empty">Loading...</div>';
+  const status = location.hash.split('?')[1]?.split('=')[1] || 'pending';
+  try {
+    const items = await API.get(`/api/v1/badcases?status=${status}&limit=100`);
+    const tabs = ['pending', 'accepted', 'rejected'].map(s =>
+      `<div class="tab ${s === status ? 'active' : ''}" onclick="location.hash='#/badcases?status=${s}'">${s}</div>`
+    ).join('');
+    const rows = items.map(b => `
+      <tr>
+        <td>#${b.id}</td>
+        <td>${escapeHtml(b.user_query || '')}</td>
+        <td><pre class="code">Expected: ${escapeHtml(typeof b.expected === 'string' ? b.expected : JSON.stringify(b.expected))}</pre></td>
+        <td><pre class="code">Actual: ${escapeHtml(typeof b.actual === 'string' ? b.actual : JSON.stringify(b.actual))}</pre></td>
+        <td><pre class="code" style="color:var(--error)">${escapeHtml(b.failure_reason || '')}</pre></td>
+        <td>${fmtDate(b.created_at)}</td>
+        ${status === 'pending' ? `<td>
+          <button class="btn btn-primary" onclick="reviewBad(${b.id}, 'accept')">Accept</button>
+          <button class="btn btn-danger" onclick="reviewBad(${b.id}, 'reject')" style="margin-left:4px">Reject</button>
+        </td>` : `<td><span class="tag tag-${b.status === 'accepted' ? 'success' : b.status === 'rejected' ? 'error' : 'warning'}">${b.status}</span></td>`}
+      </tr>
+    `).join('');
+    c.innerHTML = `
+      <div class="card">
+        <div class="tabs">${tabs}</div>
+        <table>
+          <thead><tr><th>#</th><th>User query</th><th>Expected</th><th>Actual</th><th>Failure reason</th><th>Time</th><th>Actions</th></tr></thead>
+          <tbody>${rows || '<tr><td colspan="7" class="empty">No data yet</td></tr>'}</tbody>
+        </table>
+      </div>
+    `;
+  } catch (e) {
+    c.innerHTML = `<div class="empty">Loading failed</div>`;
+  }
+}
+
+async function reviewBad(id, action) {
+  try {
+    await API.post(`/api/v1/badcases/${id}/${action}`, {});
+    toast(action === 'accept' ? 'Accepted — promoted to golden' : 'Rejected', 'success');
+    route();
+  } catch (e) {}
+}
+
+// ============== Release Gate ==============
+async function runGate() {
+  const box = document.getElementById('gate-result');
+  box.innerHTML = '<div style="color:#94a3b8;font-size:13px">🤖 Pulling recent traces and evaluating...</div>';
+  try {
+    const res = await API.post('/api/v1/evaluations/gate/run', { limit: 50, min_pass_rate: 1.0 });
+    const verdict = res.go
+      ? '<span style="background:#22c55e;color:#fff;padding:6px 16px;border-radius:6px;font-weight:600">✅ GO — ship it</span>'
+      : '<span style="background:#ef4444;color:#fff;padding:6px 16px;border-radius:6px;font-weight:600">❌ NO-GO — blocked</span>';
+    const failRows = (res.failures || []).slice(0, 8).map(f => `
+      <tr>
+        <td><code style="color:#fca5a5">${escapeHtml(f.slug)}</code></td>
+        <td style="color:#e2e8f0">${escapeHtml(f.user_query)}</td>
+        <td style="color:#94a3b8;font-size:12px">
+          ${escapeHtml(f.reason || '')}
+          ${(f.root_causes || []).length ? `<div style="color:#fbbf24;font-size:11px;margin-top:2px">🔍 ${f.root_causes.map(escapeHtml).join('; ')}</div>` : ''}
+        </td>
+      </tr>
+    `).join('');
+    box.innerHTML = `
+      <div style="display:flex;align-items:center;gap:16px;flex-wrap:wrap">
+        ${verdict}
+        <span style="color:#94a3b8;font-size:13px">
+          ${res.summary.matched} evaluated · ${res.summary.passed} pass / ${res.summary.failed} fail ·
+          pass rate ${(res.summary.pass_rate * 100).toFixed(0)}% ·
+          avg cost $${Number(res.summary.avg_cost_usd).toFixed(4)} ·
+          avg latency ${Number(res.summary.avg_latency_ms).toFixed(0)}ms
+        </span>
+      </div>
+      ${res.reasons && res.reasons.length ? `<div style="color:#fca5a5;font-size:12px;margin-top:8px">${res.reasons.map(escapeHtml).join('; ')}</div>` : ''}
+      ${failRows ? `<table style="margin-top:12px"><thead><tr style="color:#64748b"><th>Case</th><th>User query</th><th>Failure reason</th></tr></thead><tbody>${failRows}</tbody></table>` : ''}
+      ${res.summary.unmatched > 0 ? `<div style="color:#fbbf24;font-size:12px;margin-top:8px">⚠️ ${res.summary.unmatched} traces have no matching golden case (consider adding one)</div>` : ''}
+    `;
+  } catch (e) {
+    box.innerHTML = `<div style="color:#fca5a5">Run failed: ${escapeHtml(e.message)}</div>`;
+  }
+}
+
+// ============== Scheduled Regression ==============
+async function renderSchedules() {
+  const c = document.getElementById('content');
+  c.innerHTML = '<div class="empty">Loading...</div>';
+  try {
+    const data = await API.get('/api/v1/schedules');
+    const jobs = data.jobs || [];
+    const rows = jobs.map(j => `
+      <tr>
+        <td><code>${escapeHtml(j.job_id)}</code></td>
+        <td><span class="tag tag-info">${escapeHtml(j.cron_expr)}</span></td>
+        <td><code>${escapeHtml(j.suite_slug)}</code></td>
+        <td>${fmtDate(j.last_run_at)}</td>
+        <td>${fmtDate(j.next_run_at)}</td>
+        <td>
+          <button class="btn btn-primary" onclick="triggerSchedule('${escapeHtml(j.job_id)}')">Run now</button>
+          <button class="btn btn-danger" onclick="deleteSchedule('${escapeHtml(j.job_id)}')">Delete</button>
+        </td>
+      </tr>
+    `).join('');
+    c.innerHTML = `
+      <div class="card">
+        <div class="card-title">
+          Scheduled regression jobs (${jobs.length})
+          <button class="btn btn-primary" onclick="openScheduleModal()">+ New job</button>
+        </div>
+        <table>
+          <thead><tr><th>Job ID</th><th>Cron</th><th>Suite</th><th>Last run</th><th>Next run</th><th>Actions</th></tr></thead>
+          <tbody>${rows || '<tr><td colspan="6" class="empty">No jobs yet — click "New job" to create one</td></tr>'}</tbody>
+        </table>
+      </div>
+      <div class="card">
+        <div class="card-title">Cron syntax</div>
+        <table>
+          <thead><tr><th>Expression</th><th>Meaning</th></tr></thead>
+          <tbody>
+            <tr><td><code>hourly</code></td><td>Every hour on the hour</td></tr>
+            <tr><td><code>every:3600</code></td><td>Every 3600s (1 hour)</td></tr>
+            <tr><td><code>daily:03:00</code></td><td>Every day at 3 AM</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div id="modal-root"></div>
+    `;
+  } catch (e) {
+    c.innerHTML = `<div class="empty">Loading failed: ${escapeHtml(e.message)}</div>`;
+  }
+}
+
+function openScheduleModal() {
+  const root = document.getElementById('modal-root');
+  root.innerHTML = `
+    <div class="modal-mask" onclick="if(event.target===this)this.remove()">
+      <div class="modal">
+        <div class="modal-title">New scheduled job</div>
+        <div class="form-group"><label class="form-label">Job ID (unique)</label><input id="s-jobid" class="form-input" placeholder="nightly-regression" /></div>
+        <div class="form-group"><label class="form-label">Cron expression</label>
+          <select id="s-cron" class="form-input">
+            <option value="daily:03:00">Every day at 3 AM</option>
+            <option value="hourly">Every hour on the hour</option>
+            <option value="every:3600">Every 1 hour (interval)</option>
+            <option value="every:1800">Every 30 minutes</option>
+          </select>
+        </div>
+        <div class="form-group"><label class="form-label">Suite slug (which golden set to run)</label><input id="s-suite" class="form-input" placeholder="regression" /></div>
+        <div class="form-group"><label class="form-label">Webhook token (optional, validated on manual trigger)</label><input id="s-token" class="form-input" placeholder="Leave blank to skip validation" /></div>
+        <div class="modal-actions">
+          <button class="btn" onclick="document.getElementById('modal-root').innerHTML=''">Cancel</button>
+          <button class="btn btn-primary" onclick="submitSchedule()">Create</button>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+async function submitSchedule() {
+  const body = {
+    job_id: document.getElementById('s-jobid').value.trim(),
+    cron_expr: document.getElementById('s-cron').value,
+    suite_slug: document.getElementById('s-suite').value.trim(),
+    metadata: {},
+  };
+  const token = document.getElementById('s-token').value.trim();
+  if (token) body.metadata.webhook_token = token;
+  if (!body.job_id || !body.suite_slug) { toast('Job ID and suite are required', 'error'); return; }
+  try {
+    await API.post('/api/v1/schedules', body);
+    toast('Created', 'success');
+    document.getElementById('modal-root').innerHTML = '';
+    route();
+  } catch (e) {}
+}
+
+async function triggerSchedule(jobId) {
+  try {
+    await API.post(`/api/v1/schedules/webhook/${encodeURIComponent(jobId)}`, {});
+    toast(`Triggered ${jobId}`, 'success');
+    route();
+  } catch (e) {}
+}
+
+async function deleteSchedule(jobId) {
+  if (!confirm(`Delete job ${jobId}?`)) return;
+  try {
+    await API.delete(`/api/v1/schedules/${encodeURIComponent(jobId)}`);
+    toast('Deleted', 'success');
+    route();
+  } catch (e) {}
+}
+
+// ============== Industry Templates ==============
+async function renderTemplates() {
+  const c = document.getElementById('content');
+  c.innerHTML = '<div class="empty">Loading...</div>';
+  try {
+    const [indsData, suitesData] = await Promise.all([
+      API.get('/api/v1/templates/industries'),
+      API.get('/api/v1/templates/multiturn'),
+    ]);
+    const inds = indsData.industries || [];
+    const suites = suitesData.suites || [];
+
+    const indCards = inds.map(ind => `
+      <div class="stat-card">
+        <div class="stat-label">${escapeHtml(ind.name)}</div>
+        <div style="font-size:12px;color:var(--text-tertiary);margin:8px 0">${escapeHtml(ind.description)}</div>
+        <div style="font-size:24px;font-weight:600;margin-bottom:12px">${ind.case_count} <span style="font-size:12px;color:var(--text-tertiary)">cases</span></div>
+        <button class="btn btn-primary" onclick="importIndustry('${ind.industry_id}')">Import</button>
+      </div>
+    `).join('');
+
+    const suiteRows = suites.map(s => `
+      <tr>
+        <td><code>${escapeHtml(s.suite_id)}</code></td>
+        <td><span class="tag tag-info">${escapeHtml(s.industry)}</span></td>
+        <td>${escapeHtml(s.description)}</td>
+        <td>${s.turn_count} turns</td>
+      </tr>
+    `).join('');
+
+    c.innerHTML = `
+      <div class="card">
+        <div class="card-title">Industry templates (import into current tenant)</div>
+        <div class="stat-grid" style="margin-bottom:0">${indCards}</div>
+      </div>
+      <div class="card">
+        <div class="card-title">Multi-turn templates</div>
+        <table>
+          <thead><tr><th>Suite ID</th><th>Industry</th><th>Description</th><th>Turns</th></tr></thead>
+          <tbody>${suiteRows || '<tr><td colspan="4" class="empty">No multi-turn templates</td></tr>'}</tbody>
+        </table>
+      </div>
+    `;
+  } catch (e) {
+    c.innerHTML = `<div class="empty">Loading failed: ${escapeHtml(e.message)}</div>`;
+  }
+}
+
+async function importIndustry(industryId) {
+  const prefix = prompt(`Import ${industryId} cases. Slug prefix (optional, to avoid collisions):`, industryId);
+  if (prefix === null) return;
+  try {
+    const res = await API.post('/api/v1/templates/import', {
+      industry_id: industryId,
+      prefix: prefix || null,
+    });
+    toast(`Imported ${res.count}, skipped ${res.skipped.length} (already exist)`, 'success');
+  } catch (e) {}
+}
+
+// ============== Synthetic Generation ==============
+async function renderSynthetic() {
+  const c = document.getElementById('content');
+  c.innerHTML = `
+    <div class="card">
+      <div class="card-title">✨ Generate golden cases with an LLM</div>
+      <div class="form-group">
+        <label class="form-label">Domain description (what does your agent do?)</label>
+        <textarea id="syn-domain" class="form-textarea" style="min-height:80px"
+          placeholder="e.g.: A weather Q&A bot. Users ask for city weather in English, the agent calls a weather tool and replies in English."></textarea>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:12px;margin-bottom:12px">
+        <div class="form-group">
+          <label class="form-label">Count</label>
+          <input id="syn-count" class="form-input" type="number" value="10" min="1" max="50" />
+        </div>
+        <div class="form-group">
+          <label class="form-label">Easy ratio</label>
+          <input id="syn-easy" class="form-input" type="number" value="0.4" step="0.1" min="0" max="1" />
+        </div>
+        <div class="form-group">
+          <label class="form-label">Medium ratio</label>
+          <input id="syn-medium" class="form-input" type="number" value="0.4" step="0.1" min="0" max="1" />
+        </div>
+        <div class="form-group">
+          <label class="form-label">Hard ratio</label>
+          <input id="syn-hard" class="form-input" type="number" value="0.2" step="0.1" min="0" max="1" />
+        </div>
+      </div>
+      <label style="font-size:13px;display:flex;align-items:center;gap:8px;margin-bottom:16px">
+        <input id="syn-import" type="checkbox" checked /> Import directly into Golden Cases after generation
+      </label>
+      <button class="btn btn-primary" onclick="submitSynthetic()">🚀 Generate</button>
+    </div>
+    <div id="syn-result"></div>
+  `;
+}
+
+async function submitSynthetic() {
+  const domain = document.getElementById('syn-domain').value.trim();
+  if (!domain) { toast('Please fill in the domain description', 'error'); return; }
+  const resultDiv = document.getElementById('syn-result');
+  resultDiv.innerHTML = '<div class="empty">🤖 LLM generating (~10-30s)...</div>';
+  try {
+    const res = await API.post('/api/v1/synthetic/generate', {
+      domain_description: domain,
+      count: parseInt(document.getElementById('syn-count').value) || 10,
+      easy_ratio: parseFloat(document.getElementById('syn-easy').value) || 0.4,
+      medium_ratio: parseFloat(document.getElementById('syn-medium').value) || 0.4,
+      hard_ratio: parseFloat(document.getElementById('syn-hard').value) || 0.2,
+      import_to_golden: document.getElementById('syn-import').checked,
+    });
+    const rows = (res.cases || []).map(c => `
+      <tr>
+        <td><code>${escapeHtml(c.case_id)}</code></td>
+        <td>${escapeHtml(c.description || '')}</td>
+        <td>${escapeHtml(c.user_query || '')}</td>
+        <td><span class="tag tag-${c.difficulty === 'easy' ? 'success' : c.difficulty === 'hard' ? 'error' : 'warning'}">${escapeHtml(c.difficulty || '-')}</span></td>
+        <td>${(c.expected_tools || []).map(t => `<span class="tag tag-info">${escapeHtml(t)}</span>`).join(' ')}</td>
+      </tr>
+    `).join('');
+    const errorsHtml = (res.errors || []).length
+      ? `<div style="color:var(--warning);font-size:12px;margin-top:8px">⚠️ Validation failed for ${res.rejected}: ${res.errors.slice(0, 5).map(escapeHtml).join('; ')}</div>`
+      : '';
+    resultDiv.innerHTML = `
+      <div class="card">
+        <div class="card-title">
+          Results
+          <span style="font-size:12px;font-weight:400;color:var(--text-tertiary)">
+            ${res.accepted}/${res.generated} passed validation${res.imported && res.imported.length ? `, ${res.imported.length} imported into golden` : ''}
+          </span>
+        </div>
+        <table>
+          <thead><tr><th>Case ID</th><th>Description</th><th>User query</th><th>Difficulty</th><th>Expected tools</th></tr></thead>
+          <tbody>${rows || '<tr><td colspan="5" class="empty">No valid cases</td></tr>'}</tbody>
+        </table>
+        ${errorsHtml}
+      </div>
+    `;
+  } catch (e) {
+    resultDiv.innerHTML = `<div class="empty">Generation failed: ${escapeHtml(e.message)}</div>`;
+  }
+}
+
+// ============== Boot ==============
+function promptApiKey() {
+  const root = document.getElementById('modal-root');
+  root.innerHTML = `
+    <div class="modal-mask">
+      <div class="modal">
+        <div class="modal-title">🔐 Connect to Yunxuan Agent QA</div>
+        <p style="color:var(--text-secondary);font-size:13px;margin-bottom:16px">
+          Enter your API key (created on the server with <code>python -m scripts.seed "My Company"</code>).
+          The key is stored in your browser's localStorage only.
+        </p>
+        <div class="form-group">
+          <label class="form-label">API Key</label>
+          <input id="boot-api-key" class="form-input" type="password" placeholder="gz2NWmPA..." style="font-family:'JetBrains Mono',monospace" />
+        </div>
+        <div class="modal-actions">
+          <button class="btn btn-primary" onclick="submitBootKey()">Connect</button>
+        </div>
+      </div>
+    </div>
+  `;
+  document.getElementById('boot-api-key').focus();
+  document.getElementById('boot-api-key').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') submitBootKey();
+  });
+}
+
+async function submitBootKey() {
+  const key = document.getElementById('boot-api-key').value.trim();
+  if (!key) { toast('Please enter an API key', 'error'); return; }
+  API.key = key;
+  localStorage.setItem('qa_api_key', key);
+  document.getElementById('api-key').value = key;
+  document.getElementById('modal-root').innerHTML = '';
+  try {
+    await API.get('/api/v1/health');
+    toast('Connected', 'success');
+  } catch (e) {}
+  route();
+}
+
+if (API.key) {
+  route();
+} else {
+  document.getElementById('content').innerHTML = '<div class="empty">Enter your API key above to get started...</div>';
+  promptApiKey();
+}
+</script>
+</body>
+</html>

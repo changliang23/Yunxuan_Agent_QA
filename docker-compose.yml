@@ -1,0 +1,37 @@
+# One-command self-host. No cloud required.
+#
+#   docker compose up --build
+#
+# Then open http://localhost:8765/docs for the OpenAPI playground.
+# On first boot, run:
+#   docker compose exec app python -m scripts.seed "My Company"
+# to create a tenant + API key.
+
+services:
+  app:
+    build: .
+    container_name: agent-qa
+    restart: unless-stopped
+    ports:
+      - "8765:8765"
+    environment:
+      DATABASE_URL: sqlite:////data/qa.db
+      # Optional: LLM-as-judge (leave blank to skip semantic judging)
+      JUDGE_BASE_URL: ${JUDGE_BASE_URL:-}
+      JUDGE_API_KEY: ${JUDGE_API_KEY:-}
+      JUDGE_MODEL: ${JUDGE_MODEL:-}
+      # Optional: Slack alert on gate failure
+      SLACK_WEBHOOK_URL: ${SLACK_WEBHOOK_URL:-}
+      # Optional: Feishu / WeCom alerts (China teams)
+      FEISHU_WEBHOOK_URL: ${FEISHU_WEBHOOK_URL:-}
+      WECOM_WEBHOOK_URL: ${WECOM_WEBHOOK_URL:-}
+    volumes:
+      - qa_data:/data
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8765/api/v1/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+volumes:
+  qa_data:
