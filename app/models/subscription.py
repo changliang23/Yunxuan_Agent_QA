@@ -11,28 +11,34 @@ def _now() -> datetime:
     return datetime.now(timezone.utc)
 
 
-# 档位定义
+# Plan tiers (overseas / English edition)
 PLANS = {
     "free": {
-        "name": "免费版",
+        "name": "Free",
         "price_monthly": 0,
         "max_traces_per_month": 50,
         "max_golden_cases": 20,
-        "features": ["基础门禁", "50 次/月 trace", "20 个 golden case"],
+        "features": ["Basic gate", "50 traces / month", "20 golden cases"],
     },
     "starter": {
-        "name": "起步版",
-        "price_monthly": 99,
+        "name": "Starter",
+        "price_monthly": 19,
         "max_traces_per_month": 500,
         "max_golden_cases": 200,
-        "features": ["基础门禁", "飞书/企微告警", "500 次/月", "运行时监控"],
+        "features": ["Basic gate", "Slack alerts", "500 traces / month", "Runtime monitoring"],
     },
     "pro": {
-        "name": "专业版",
-        "price_monthly": 299,
+        "name": "Pro",
+        "price_monthly": 59,
         "max_traces_per_month": 5000,
         "max_golden_cases": 2000,
-        "features": ["全部起步版功能", "Langfuse 导入", "定时回归", "行业模板", "合成生成"],
+        "features": [
+            "Everything in Starter",
+            "Langfuse import",
+            "Scheduled regression",
+            "Industry templates",
+            "Synthetic case generation",
+        ],
     },
 }
 

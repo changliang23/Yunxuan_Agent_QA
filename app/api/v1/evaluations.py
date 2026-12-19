@@ -300,7 +300,7 @@ async def gate_run(
                 "root_causes": root_causes[:3],
             })
 
-    name = payload.name or f"上线门禁@{datetime.now(timezone.utc).isoformat(timespec='seconds')}"
+    name = payload.name or f"Release gate@{datetime.now(timezone.utc).isoformat(timespec='seconds')}"
     run = _persist_run(db, tenant.id, name, items) if items else EvaluationRun(
         tenant_id=tenant.id, name=name, total_cases=0, passed=0, failed=0,
         pass_rate=0.0, avg_cost_usd=0.0, avg_latency_ms=0.0,

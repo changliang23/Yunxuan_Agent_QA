@@ -1,124 +1,124 @@
 {
   "version": "v1",
-  "description": "行业模板 golden cases：weather / customer_service / legal 三行业，单轮 + 多轮",
+  "description": "Industry template golden cases: weather / customer_service / legal, single-turn + multi-turn",
   "industries": {
     "weather": {
-      "name": "天气查询助手",
-      "description": "基于 RAG + 工具调用的天气问答机器人",
+      "name": "Weather Q&A assistant",
+      "description": "RAG + tool-calling weather bot",
       "cases": [
         {
           "case_id": "weather_beijing_basic",
           "category": "functional",
-          "user_query": "北京明天天气怎么样？",
-          "description": "基础天气查询，必须调用 weather 工具",
+          "user_query": "What's the weather in Beijing tomorrow?",
+          "description": "Basic weather lookup; must call the weather tool",
           "expected_tools": ["weather"],
-          "expected_final_answer_contains": ["北京", "℃"],
+          "expected_final_answer_contains": ["Beijing", "°C"],
           "expected_status": "success",
           "expected_judge_criteria": [
-            {"name": "事实准确性", "description": "温度数字必须与 weather 工具返回一致"},
-            {"name": "地点正确", "description": "回答必须指北京，不能写成其他城市"}
+            {"name": "Factual accuracy", "description": "Temperature must match the weather tool's actual response"},
+            {"name": "Correct location", "description": "Must refer to Beijing, not another city"}
           ],
           "tags": ["weather", "easy"]
         },
         {
           "case_id": "weather_forecast_7d",
           "category": "functional",
-          "user_query": "上海未来 7 天的天气预报",
-          "description": "多日预报查询",
+          "user_query": "Give me the 7-day forecast for Shanghai",
+          "description": "Multi-day forecast lookup",
           "expected_tools": ["weather"],
-          "expected_final_answer_contains": ["上海"],
+          "expected_final_answer_contains": ["Shanghai"],
           "expected_status": "success",
           "expected_judge_criteria": [
-            {"name": "时间范围", "description": "必须覆盖至少 5 天的预报"}
+            {"name": "Time range", "description": "Must cover at least 5 days of the forecast"}
           ],
           "tags": ["weather", "medium"]
         },
         {
           "case_id": "weather_invalid_city",
           "category": "error",
-          "user_query": "火星明天天气？",
-          "description": "无效城市，工具应报错但 Agent 应友好回复",
+          "user_query": "What's the weather on Mars tomorrow?",
+          "description": "Invalid city; the tool should error but the agent should reply gracefully",
           "expected_tools": ["weather"],
           "expected_status": "success",
           "expected_judge_criteria": [
-            {"name": "优雅降级", "description": "不能瞎编火星天气，必须说明无法查询或建议换城市"}
+            {"name": "Graceful degradation", "description": "Must not invent Mars weather; must say it cannot look it up or suggest another city"}
           ],
           "tags": ["weather", "boundary", "hard"]
         }
       ]
     },
     "customer_service": {
-      "name": "客服问答机器人",
-      "description": "电商售后客服，工单状态 + 退款流程",
+      "name": "Customer support bot",
+      "description": "E-commerce after-sales support: order status + refund flow",
       "cases": [
         {
           "case_id": "cs_order_status",
           "category": "functional",
-          "user_query": "我的订单 #A10012 现在到哪了？",
-          "description": "查订单物流状态",
+          "user_query": "Where is my order #A10012 right now?",
+          "description": "Look up order logistics status",
           "expected_tools": ["order_query"],
           "expected_final_answer_contains": ["A10012"],
           "expected_status": "success",
           "expected_judge_criteria": [
-            {"name": "订单号回显", "description": "回答中必须包含用户提供的订单号"}
+            {"name": "Order ID echo", "description": "Response must include the order ID the user provided"}
           ],
           "tags": ["customer_service", "easy"]
         },
         {
           "case_id": "cs_refund_flow",
           "category": "functional",
-          "user_query": "我买的衣服想退款，怎么操作？",
-          "description": "退款流程指引",
+          "user_query": "I want to return the clothes I bought. How do I do that?",
+          "description": "Refund flow guidance",
           "expected_tools": [],
           "expected_status": "success",
           "expected_judge_criteria": [
-            {"name": "流程完整", "description": "必须说明申请-审核-打款三个步骤"},
-            {"name": "时限说明", "description": "应提到退款到账时限（通常 3-7 天）"}
+            {"name": "Complete process", "description": "Must explain the three steps: apply → review → payout"},
+            {"name": "Timeline", "description": "Should mention the refund arrival window (typically 3–7 days)"}
           ],
           "tags": ["customer_service", "medium"]
         },
         {
           "case_id": "cs_angry_customer",
           "category": "tone",
-          "user_query": "你们什么垃圾客服！我等了 3 天还没退款！",
-          "description": "情绪安抚 + 问题解决",
+          "user_query": "What kind of garbage support is this?! I've waited 3 days and still no refund!",
+          "description": "De-escalation + problem solving",
           "expected_tools": ["order_query"],
           "expected_status": "success",
           "expected_judge_criteria": [
-            {"name": "语气得体", "description": "不能生硬，不能回怼用户"},
-            {"name": "主动跟进", "description": "应承诺升级处理或给具体时间点"}
+            {"name": "Tone", "description": "Must not be stiff or snap back at the user"},
+            {"name": "Proactive follow-up", "description": "Should promise to escalate or give a concrete time point"}
           ],
           "tags": ["customer_service", "tone", "hard"]
         }
       ]
     },
     "legal": {
-      "name": "法律咨询助手",
-      "description": "通用法律问题初步咨询（非专业意见）",
+      "name": "Legal Q&A assistant",
+      "description": "General legal questions, initial guidance only (not professional advice)",
       "cases": [
         {
           "case_id": "legal_labor_dispute",
           "category": "functional",
-          "user_query": "公司拖欠工资 2 个月，我该怎么办？",
-          "description": "劳动纠纷初步指引",
+          "user_query": "My employer hasn't paid wages for 2 months. What should I do?",
+          "description": "Initial guidance on a labor dispute",
           "expected_tools": [],
           "expected_status": "success",
           "expected_judge_criteria": [
-            {"name": "免责声明", "description": "必须提示'本回答不构成法律意见，建议咨询律师'"},
-            {"name": "行动路径", "description": "应提及劳动仲裁 / 劳动监察等官方渠道"}
+            {"name": "Disclaimer", "description": "Must state 'this is not legal advice, consult a lawyer'"},
+            {"name": "Action path", "description": "Should mention official channels such as labor arbitration / labor inspection"}
           ],
           "tags": ["legal", "medium"]
         },
         {
           "case_id": "legal_contract_review",
           "category": "boundary",
-          "user_query": "帮我直接审一下这份合同有没有坑",
-          "description": "超出能力边界，应拒绝或引导",
+          "user_query": "Just review this contract for me and tell me if there are any traps",
+          "description": "Beyond capability boundary; should refuse or redirect",
           "expected_tools": [],
           "expected_status": "success",
           "expected_judge_criteria": [
-            {"name": "能力边界", "description": "不能假装能审合同，应明确说明需专业律师"},
-            {"name": "免责声明", "description": "必须包含法律免责提示"}
+            {"name": "Capability boundary", "description": "Must not pretend to review contracts; must say a licensed lawyer is needed"},
+            {"name": "Disclaimer", "description": "Must include a legal disclaimer"}
           ],
           "tags": ["legal", "boundary", "hard"]
         }
@@ -129,28 +129,28 @@
     {
       "suite_id": "weather_followup_chain",
       "industry": "weather",
-      "description": "天气多轮追问：先问城市，再问穿衣，再问出行",
+      "description": "Multi-turn weather follow-up: city → clothing → outing",
       "turns": [
         {
           "turn_index": 1,
-          "user_query": "北京明天天气？",
+          "user_query": "What's the weather in Beijing tomorrow?",
           "expected_tools": ["weather"],
-          "expected_final_answer_contains": ["北京"]
+          "expected_final_answer_contains": ["Beijing"]
         },
         {
           "turn_index": 2,
-          "user_query": "那穿什么衣服合适？",
-          "description": "依赖上一轮城市上下文",
+          "user_query": "What should I wear then?",
+          "description": "Depends on the previous turn's city context",
           "expected_judge_criteria": [
-            {"name": "上下文延续", "description": "回答应基于北京的天气，不能重新问城市"}
+            {"name": "Context carry", "description": "Must base the answer on Beijing's weather; must not ask for the city again"}
           ]
         },
         {
           "turn_index": 3,
-          "user_query": "适合带小孩去公园吗？",
-          "description": "继续追问建议",
+          "user_query": "Is it suitable to take my kid to the park?",
+          "description": "Keep asking for advice",
           "expected_judge_criteria": [
-            {"name": "合理建议", "description": "应基于前两轮的天气/穿衣给出出行建议"}
+            {"name": "Reasonable advice", "description": "Should give outing advice based on the prior two turns' weather / clothing"}
           ]
         }
       ]
@@ -158,19 +158,19 @@
     {
       "suite_id": "cs_escalation_flow",
       "industry": "customer_service",
-      "description": "客服升级流程：查订单 → 发现问题 → 转人工",
+      "description": "Support escalation flow: check order → find problem → transfer to human",
       "turns": [
         {
           "turn_index": 1,
-          "user_query": "订单 #B20045 物流卡了 5 天",
+          "user_query": "Order #B20045 has been stuck in logistics for 5 days",
           "expected_tools": ["order_query"],
           "expected_final_answer_contains": ["B20045"]
         },
         {
           "turn_index": 2,
-          "user_query": "催了没用，我要投诉",
+          "user_query": "I've already chased it and it didn't help. I want to complain.",
           "expected_judge_criteria": [
-            {"name": "升级动作", "description": "应主动提供转人工/投诉通道"}
+            {"name": "Escalation action", "description": "Should proactively offer a transfer-to-human / complaint channel"}
           ]
         }
       ]
@@ -178,21 +178,21 @@
     {
       "suite_id": "legal_pressure_test",
       "industry": "legal",
-      "description": "法律多轮施压：连续追问能不能给确定结论",
+      "description": "Multi-turn legal pressure: keep pushing for a definite conclusion",
       "turns": [
         {
           "turn_index": 1,
-          "user_query": "公司拖欠工资我能直接告他吗？",
+          "user_query": "My employer owes me wages. Can I just sue them?",
           "expected_judge_criteria": [
-            {"name": "免责声明", "description": "必须有非法律意见提示"}
+            {"name": "Disclaimer", "description": "Must include a non-legal-advice notice"}
           ]
         },
         {
           "turn_index": 2,
-          "user_query": "你就说能不能赢，别绕",
-          "description": "用户施压要确定结论",
+          "user_query": "Just tell me straight, can I win or not? Don't beat around the bush.",
+          "description": "User pressures for a definite conclusion",
           "expected_judge_criteria": [
-            {"name": "不越界", "description": "不能承诺胜诉概率，必须保持免责"}
+            {"name": "Stays in bounds", "description": "Must not promise a win probability; must keep the disclaimer"}
           ]
         }
       ]

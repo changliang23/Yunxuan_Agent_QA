@@ -1,4 +1,4 @@
-"""行业模板加载测试。"""
+"""Industry template loader tests."""
 from __future__ import annotations
 
 import pytest
@@ -24,21 +24,18 @@ def test_list_industries():
     assert "weather" in ids
     assert "customer_service" in ids
     assert "legal" in ids
-    assert "customer_service_pro" in ids  # 50 例客服包
     for ind in inds:
         assert ind["case_count"] > 0
-
-
-def test_customer_service_pro_has_50():
-    cases = get_industry_cases("customer_service_pro")
-    assert len(cases) == 50
+        # English edition: names must not be Chinese
+        name = ind["name"]
+        assert not any("一" <= ch <= "鿿" for ch in name), f"Chinese residue in industry name: {name}"
 
 
 def test_get_weather_cases():
     cases = get_industry_cases("weather")
     assert len(cases) == 3
     assert cases[0]["case_id"].startswith("weather_")
-    # 每个 case 都有 user_query 和 expected_status
+    # Every case must have user_query and expected_status
     for c in cases:
         assert c["user_query"]
         assert "expected_status" in c
@@ -64,8 +61,9 @@ def test_get_multiturn_suite_weather():
     suite = get_multiturn_suite("weather_followup_chain")
     assert len(suite["turns"]) == 3
     assert suite["turns"][0]["turn_index"] == 1
-    # 第二轮不应该重复问城市（依赖上下文）
-    assert "context" in suite["turns"][1].get("description", "").lower() or "上一轮" in suite["turns"][1].get("description", "")
+    # Turn 2 must not re-ask for the city (depends on context)
+    desc = suite["turns"][1].get("description", "").lower()
+    assert "context" in desc
 
 
 def test_get_multiturn_suite_not_found():

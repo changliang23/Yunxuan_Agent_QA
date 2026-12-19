@@ -1,0 +1,29 @@
+# Local dev / VCS artifacts — never into the image
+.git
+.gitignore
+.venv
+venv
+__pycache__
+*.pyc
+*.pyo
+.pytest_cache
+.mypy_cache
+.ruff_cache
+
+# Local DBs and secrets
+*.db
+*.sqlite
+*.sqlite3
+.env
+.env.*
+!.env.example
+
+# Node / SDK build artifacts (TS SDK built separately)
+node_modules
+sdk/typescript/node_modules
+sdk/typescript/dist
+
+# Local docs / scratch
+*.log
+.DS_Store
+docs/

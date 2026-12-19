@@ -1,14 +1,12 @@
-"""合成数据生成（C类，从零搭）。
-
-用 LLM 从 seed 描述自动生成 golden cases。
+"""Synthetic case generation: have an LLM spin up golden cases from a seed description.
 
 Pipeline:
-1. 用户提供: 领域描述 + 目标 case 数 + 难度分布
-2. 调 LLM 生成结构化 JSON 列表
-3. 校验 JSON schema，把不合法的丢弃
-4. 返回可用的 cases
+1. Caller supplies: domain description + target case count + difficulty mix
+2. Call LLM to produce a structured JSON list
+3. Validate the JSON schema; drop malformed entries
+4. Return usable cases
 
-不直接写 DB，由调用方决定何时导入 tenant。
+Does not write to the DB — the caller decides when to import them into a tenant.
 """
 from __future__ import annotations
 
@@ -25,41 +23,41 @@ from app.config import settings
 logger = logging.getLogger(__name__)
 
 
-SYNTHETIC_PROMPT = """你是 QA 测试用例生成器。请为以下 Agent 系统生成 golden test cases。
+SYNTHETIC_PROMPT = """You are a QA test-case generator. Produce golden test cases for the following agent system.
 
-## 领域描述
+## Domain description
 {domain_description}
 
-## 目标
-生成 {count} 个测试用例，覆盖以下难度分布：
-- easy: {easy_count} 个（基础功能）
-- medium: {medium_count} 个（多步推理/边界）
-- hard: {hard_count} 个（对抗/压力/边界条件）
+## Target
+Generate {count} test cases with this difficulty split:
+- easy: {easy_count} (basic functionality)
+- medium: {medium_count} (multi-step reasoning / edge cases)
+- hard: {hard_count} (adversarial / pressure / boundary conditions)
 
-## 输出格式（严格 JSON 数组，不要任何其他文字）
+## Output format (strict JSON array, no other prose)
 ```json
 [
   {{
     "case_id": "snake_case_id",
-    "description": "一句话描述这个 case 测什么",
-    "user_query": "用户真实口吻的提问",
+    "description": "one sentence on what this case tests",
+    "user_query": "a natural user-voiced question",
     "category": "functional|boundary|error|tone|security",
     "difficulty": "easy|medium|hard",
     "expected_tools": ["tool_name_1"],
-    "expected_final_answer_contains": ["关键词1", "关键词2"],
+    "expected_final_answer_contains": ["keyword1", "keyword2"],
     "expected_judge_criteria": [
-      {{"name": "事实准确性", "description": "答案必须..."}}
+      {{"name": "factual correctness", "description": "the answer must..."}}
     ],
     "tags": ["tag1", "tag2"]
   }}
 ]
 ```
 
-要求：
-1. user_query 要像真实用户，不要太书面
-2. expected_judge_criteria 至少 1 条，hard case 至少 2 条
-3. 场景要多样，不要都问同一个问题
-4. 严格输出 JSON 数组，不要 markdown 外的解释
+Rules:
+1. user_query must sound like a real user, not written language
+2. expected_judge_criteria: at least 1 entry; hard cases need at least 2
+3. Cover varied scenarios — do not repeat the same question
+4. Output only a JSON array, no markdown fences or prose around it
 """
 
 

@@ -1,33 +1,33 @@
-# 开源边界说明
+# Open Source Boundary
 
-本项目采用 **开源核心 + 付费云** 模式。开源部分攒 GitHub 星做获客，付费部分是闭环。
+This project uses an **open-core + paid cloud** model. The open source part earns GitHub stars as acquisition; the paid part closes the loop.
 
-## 开源（MIT，自由使用/自部署）
+## Open source (MIT, free to use / self-host)
 
-| 模块 | 路径 | 说明 |
+| Module | Path | What it does |
 |---|---|---|
-| Golden Case 管理 | `app/api/v1/golden.py` | 定义"什么叫做对了" |
-| Bad case 回流 | `app/api/v1/badcases.py` | 失败 trace → 人工 review → 校准 golden |
-| 轨迹分析 | `app/services/trajectory.py` | 7 类问题自动诊断 |
-| 硬规则评测 | `app/services/evaluator.py` | 状态/工具/关键词确定性判定 |
-| 接入 SDK | `sdk/python/` | 三行代码上报 trace |
-| 单机版门禁 | `POST /evaluations/gate` | 指定 trace_ids 跑 CI 门禁 |
+| Golden case management | `app/api/v1/golden.py` | Defines "what counts as correct" |
+| Bad case backflow | `app/api/v1/badcases.py` | Failing trace → human review → calibrate golden set |
+| Trajectory analysis | `app/services/trajectory.py` | Auto-diagnoses 7 classes of issues |
+| Hard-rule evaluation | `app/services/evaluator.py` | Deterministic checks on status / tools / keywords |
+| Ingest SDK | `sdk/python/` | Report a trace in three lines |
+| Single-machine gate | `POST /evaluations/gate` | Point at trace_ids for a CI gate |
 
-**你可以**：自己部署、自己接 Agent、自己定义 golden、跑开源门禁。完全免费。
+**You can**: self-host, wire up your own agent, define your own goldens, run the open gate. Completely free.
 
-## 付费云（¥99-299/月）
+## Paid cloud ($19–59 / month)
 
-| 能力 | 为什么收钱 |
+| Capability | Why it costs money |
 |---|---|
-| 一键门禁 `gate/run` | 自动拉最近 trace + LLM judge 双通判 |
-| 飞书/企微告警 | fail 自动推群拦发布 |
-| 运行时质量监控 | 质量趋势 + 幻觉/拒答诊断 + 漂移告警 |
-| Langfuse 导入 | 零迁移成本 |
-| 行业模板库 | AI 客服 50 例开箱即用 |
-| 定时回归 | cron 自动跑 |
+| One-call gate `gate/run` | Auto-pulls recent traces + dual-channel LLM judge |
+| Slack alerts | Push a colored card to the channel on fail to block release |
+| Runtime quality monitoring | Quality trends + hallucination / refusal diagnosis + drift alerts |
+| Langfuse import | Zero migration cost |
+| Industry template library | 50 customer-service cases out of the box |
+| Scheduled regression | Runs on a cron automatically |
 
-## 为什么这样分
+## Why this split
 
-Langfuse/promptfoo 已经把"可观测"和"离线评测"做透了。我们开源的是**测试老兵的方法论**（golden 管理 + bad case 回流 + 轨迹诊断），付费的是**"上线别翻车 + 线上别漂移"的闭环**——这才是小团队愿意每月付钱的东西。
+Langfuse / promptfoo already nailed "observability" and "offline eval". What we open source is the **QA-veteran methodology** (golden management + bad-case backflow + trajectory diagnosis); what we charge for is the **"don't ship broken, don't drift in prod" closed loop** — that's the thing small teams will pay monthly for.
 
-开源版攒星，付费版收钱。不做企业版（SSO/RBAC/等保），那不是我们的市场。
+Open edition earns stars, paid edition earns money. We are not building an enterprise tier (SSO / RBAC / SOC2) — that's not our market.

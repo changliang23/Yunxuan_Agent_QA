@@ -1,4 +1,5 @@
-"""Langfuse connector API：从 Langfuse 导入 trace。"""
+"""Langfuse connector API: import traces from Langfuse."""
+import httpx
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
@@ -34,7 +35,7 @@ async def import_from_langfuse(
             limit=payload.limit,
         )
     except httpx.HTTPError as e:
-        raise HTTPException(502, f"Langfuse API 调用失败: {e}")
+        raise HTTPException(502, f"Langfuse API call failed: {e}")
 
     imported = 0
     skipped = 0
