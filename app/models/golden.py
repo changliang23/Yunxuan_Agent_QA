@@ -36,5 +36,8 @@ class GoldenCase(Base):
     category: Mapped[str] = mapped_column(String(50), default="general")
     tags: Mapped[list] = mapped_column(JSON, default=list)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
+    # Version: bumped on edit; EvaluationRun manifest references it so historical
+    # runs can reconstruct which golden version was asserted against.
+    version: Mapped[int] = mapped_column(Integer, default=1)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=_now)
     updated_at: Mapped[datetime] = mapped_column(DateTime, default=_now, onupdate=_now)

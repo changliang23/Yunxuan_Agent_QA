@@ -1,4 +1,5 @@
 from datetime import datetime, timezone
+import hashlib
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
@@ -6,11 +7,13 @@ from sqlalchemy import case, func, Integer
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_tenant
+from app.config import settings
 from app.database import get_db
 from app.models import EvaluationResult, EvaluationRun, GoldenCase, Trace, Tenant
 from app.services.cost import estimate_cost
 from app.services.evaluator import evaluate_trace, evaluate_trace_with_judge
 from app.services.feishu_notify import notify_gate_result as notify_feishu
+from app.services.llm_judge import JUDGE_SYSTEM_PROMPT
 from app.services.slack_notify import notify_gate_result as notify_slack
 from app.services.trajectory import TrajectoryAnalyzer
 from app.services.wecom_notify import notify_gate_result as notify_wecom
@@ -54,6 +57,28 @@ def _estimate_trace_cost(trace: Trace) -> float:
     return estimate_cost(trace.model, prompt_tokens, completion_tokens)
 
 
+def _build_manifest(items: list[dict]) -> dict:
+    """Freeze the three-piece snapshot for this run: golden case versions,
+    judge prompt sha256, judge model. Historical runs stay reproducible after edits.
+    """
+    golden = []
+    judge_used = False
+    for i in items:
+        case = i.get("case")
+        if case is None:
+            continue
+        golden.append({"id": case.id, "slug": case.slug, "version": case.version})
+        if case.expected_judge_criteria:
+            judge_used = True
+    prompt_hash = hashlib.sha256(JUDGE_SYSTEM_PROMPT.encode("utf-8")).hexdigest()[:12]
+    return {
+        "golden_cases": golden,
+        "judge_prompt_hash": prompt_hash,
+        "judge_model": settings.effective_judge_model,
+        "judge_enabled": judge_used,
+    }
+
+
 def _persist_run(db: Session, tenant_id: int, name: str, items: list[dict]) -> EvaluationRun:
     """items: [{trace, case, result}]"""
     total = len(items)
@@ -69,6 +94,7 @@ def _persist_run(db: Session, tenant_id: int, name: str, items: list[dict]) -> E
         pass_rate=(passed / total) if total else 0.0,
         avg_cost_usd=(sum(costs) / total) if total else 0.0,
         avg_latency_ms=(sum(lats) / total) if total else 0.0,
+        manifest=_build_manifest(items),
     )
     db.add(run)
     db.flush()
@@ -406,6 +432,7 @@ def get_run(
         "pass_rate": run.pass_rate,
         "avg_cost_usd": run.avg_cost_usd,
         "avg_latency_ms": run.avg_latency_ms,
+        "manifest": run.manifest or {},
         "created_at": run.created_at,
         "results": [
             {

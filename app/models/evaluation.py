@@ -24,6 +24,9 @@ class EvaluationRun(Base):
     pass_rate: Mapped[float] = mapped_column(Float, default=0.0)
     avg_cost_usd: Mapped[float] = mapped_column(Float, default=0.0)
     avg_latency_ms: Mapped[float] = mapped_column(Float, default=0.0)
+    # Immutable snapshot (v0.3.0): frozen set of {golden version, judge prompt
+    # sha256, judge model} so historical runs stay reproducible after edits.
+    manifest: Mapped[dict] = mapped_column(JSON, default=dict)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=_now, index=True)
 
     results: Mapped[list["EvaluationResult"]] = relationship(back_populates="run", cascade="all, delete-orphan")

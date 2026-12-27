@@ -205,6 +205,14 @@ This isn't an eval platform. It's **"don't ship on vibes"** as a service.
 
 MIT. Self-host, fork, ship. We monetize hosted cloud later — the core stays open.
 
+## Changelog
+
+### v0.3.0 — Reproducible evaluation runs
+
+- **Golden case versioning**: each case carries a `version`, bumped on edit.
+- **Run manifest snapshot**: every evaluation run freezes three pieces — the set of golden case versions it asserted against, a sha256 of the judge prompt, and the judge model. Fetch `GET /evaluations/runs/{id}` to inspect it. Historical runs stay reproducible even after a case or prompt is later edited.
+- This is the "don't trust a pass you can't reconstruct" guardrail — the kind of thing that bites you six months in when you tweak a prompt and can't tell whether last quarter's gate was actually valid.
+
 ## Status
 
-Early. 110 tests passing. APIs may shift. Star if the problem resonates; open an issue if it doesn't.
+Early. APIs may shift. Star if the problem resonates; open an issue if it doesn't.
