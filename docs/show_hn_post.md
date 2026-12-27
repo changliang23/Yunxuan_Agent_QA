@@ -43,7 +43,11 @@ recent traces and returns go/no-go. The loop:
   2. LLM-as-judge second — semantic correctness on top of shape
   3. Failures automatically become reviewable "bad cases" — human accepts,
      it becomes a golden case for the next run
-  4. Runtime monitoring on top — hallucination rate, refusal rate, tool-
+  4. Every run freezes a snapshot — the exact golden case versions, a hash of
+     the judge prompt, and the judge model. Six months later you can still
+     reconstruct what you actually gated on, even after editing cases or
+     swapping models. A "pass" you can't reproduce is a pass you can't trust.
+  5. Runtime monitoring on top — hallucination rate, refusal rate, tool-
      error rate, drift vs 7-day baseline (|z| > 2 fires an alert)
 
 CI reads exit_code. Slack/Feishu webhooks push a colored card on no-go.
@@ -86,6 +90,13 @@ Have these ready in the first 2 hours. Don't copy-paste verbatim — paraphrase.
 > Agreed. Hard rules are the primary channel — they're deterministic.
 > The judge only fires on semantic checks (right shape, wrong fact). You
 > can disable it entirely via config and the gate still works.
+
+### "If I edit a golden case, do historical runs become meaningless?"
+
+> No — every run stores an immutable manifest: which golden case versions it
+> asserted against, a sha256 of the judge prompt, and the judge model. Edit a
+> case now and the old run still tells you exactly what was gated on then.
+> That's the "a pass you can't reproduce is a pass you can't trust" guardrail.
 
 ### "Another eval tool? The space is crowded."
 
