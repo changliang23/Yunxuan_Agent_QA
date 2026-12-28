@@ -27,12 +27,13 @@ def quality_drift(
     tenant: Tenant = Depends(get_current_tenant),
     db: Session = Depends(get_db),
 ):
-    """检测今天 vs 过去 7 天的质量漂移（|z| > 2 算漂移）。"""
+    """Detect quality drift today vs past 14 days (|z| > 3)."""
     return detect_drift(db, tenant.id)
 
 
 class DiagnoseIn(BaseModel):
     limit: int = Query(default=20, ge=1, le=100)
+    force: bool = Query(default=False, description="Re-diagnose already-diagnosed traces (use after judge prompt upgrade or correction)")
 
 
 @router.post("/diagnose")
@@ -41,22 +42,28 @@ async def run_diagnostics(
     tenant: Tenant = Depends(get_current_tenant),
     db: Session = Depends(get_db),
 ):
-    """对最近 N 条 trace 跑幻觉/拒答诊断（LLM judge，较慢）。
+    """Run hallucination/refusal diagnosis on the most recent N traces (LLM judge, slow).
 
-    结果存到 trace.quality_diagnostics，后续聚合直接读，不用重复调 judge。
+    Results are stored on trace.quality_diagnostics so aggregation reads them without re-calling the judge.
+    Set force=True to skip the "only un-diagnosed" filter (useful after judge prompt upgrade or correction).
     """
-    traces = (
-        db.query(Trace)
-        .filter(Trace.tenant_id == tenant.id, Trace.quality_diagnostics.is_(None))
-        .order_by(Trace.id.desc())
-        .limit(payload.limit)
-        .all()
-    )
+    q = db.query(Trace).filter(Trace.tenant_id == tenant.id)
+    if not payload.force:
+        q = q.filter(Trace.quality_diagnostics.is_(None))
+    traces = q.order_by(Trace.id.desc()).limit(payload.limit).all()
+
     results = []
     for t in traces:
         diag = await diagnose_trace(t)
         t.quality_diagnostics = diag
         db.add(t)
-        results.append({"trace_id": t.id, "hallucination": diag["hallucination"]["passed"], "refusal": diag["refusal"]["passed"]})
+        # Field names aligned with semantics: passed=True = passed check (no hallucination / appropriate refusal)
+        results.append({
+            "trace_id": t.id,
+            "hallucination_passed": diag["hallucination"]["passed"],
+            "hallucination_score": diag["hallucination"]["score"],
+            "refusal_passed": diag["refusal"]["passed"],
+            "refusal_score": diag["refusal"]["score"],
+        })
     db.commit()
     return {"diagnosed": len(results), "results": results}

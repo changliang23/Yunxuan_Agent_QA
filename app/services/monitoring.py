@@ -53,7 +53,13 @@ def compute_quality_score(trace: Trace) -> float:
 
 
 def aggregate_daily(db: Session, tenant_id: int, days: int = 14) -> list[dict]:
-    """按天聚合 quality_score / error_rate / latency / cost / 幻觉率 / 拒答率。"""
+    """Daily aggregation: quality_score / error_rate / latency / cost / hallucination pass rate / refusal accuracy.
+
+    Naming note (v0.3.1):
+    - hallucination_pass_rate = fraction that passed hallucination check (passed=True = no hallucination = healthy).
+      The old field name hallucination_rate was semantically inverted (passed=True was read as "has hallucination").
+    - refusal_accuracy = fraction where refusal was appropriate (passed=True = answered when able / refused when required).
+    """
     since = datetime.now(timezone.utc) - timedelta(days=days)
 
     rows = (
@@ -108,7 +114,7 @@ def aggregate_daily(db: Session, tenant_id: int, days: int = 14) -> list[dict]:
             "avg_latency_ms": round(r.avg_latency or 0),
             "avg_cost_usd": round(r.avg_cost or 0, 5),
             "error_rate": round(r.error_rate or 0, 3),
-            "hallucination_rate": _rate(hall_by_day.get(str(r.day), [])),
+            "hallucination_pass_rate": _rate(hall_by_day.get(str(r.day), [])),
             "refusal_accuracy": _rate(ref_by_day.get(str(r.day), [])),
         }
         for r in rows

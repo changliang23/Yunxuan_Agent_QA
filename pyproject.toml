@@ -1,6 +1,6 @@
 [project]
 name = "yunxuan-agent-qa"
-version = "0.3.0"
+version = "0.3.1"
 description = "Agent Quality Gate - 企业 Agent 质量验证与自动回归平台"
 requires-python = ">=3.11"
 dependencies = [

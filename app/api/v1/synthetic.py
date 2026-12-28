@@ -1,10 +1,10 @@
-"""合成数据生成 API。"""
+"""Synthetic data generation API."""
 from __future__ import annotations
 
 import logging
 
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel
+from pydantic import BaseModel, model_validator
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_tenant
@@ -23,7 +23,19 @@ class GenerateRequest(BaseModel):
     easy_ratio: float = 0.4
     medium_ratio: float = 0.4
     hard_ratio: float = 0.2
-    import_to_golden: bool = False  # 生成后是否直接入库
+    import_to_golden: bool = False
+
+    @model_validator(mode="after")
+    def _normalize_ratios(self):
+        """Auto-normalize if ratios don't sum to 1 (avoids 0.4/0.4/0.4 silently generating 120% of cases)."""
+        total = self.easy_ratio + self.medium_ratio + self.hard_ratio
+        if total <= 0:
+            raise HTTPException(400, "easy_ratio + medium_ratio + hard_ratio must be > 0")
+        if abs(total - 1.0) > 0.01:
+            self.easy_ratio = round(self.easy_ratio / total, 3)
+            self.medium_ratio = round(self.medium_ratio / total, 3)
+            self.hard_ratio = round(self.hard_ratio / total, 3)
+        return self
 
 
 @router.post("/generate")

@@ -207,6 +207,16 @@ MIT. Self-host, fork, ship. We monetize hosted cloud later — the core stays op
 
 ## Changelog
 
+### v0.3.1 — Hidden bug fixes
+
+Ran the full endpoint surface end-to-end and fixed five issues:
+
+- **P0-1 Inverted monitoring metric**: `GET /monitoring/daily` returned `hallucination_rate`, but the value was actually the hallucination-check **pass rate** (passed=True = no hallucination = healthy). Three healthy traces returned `hallucination_rate=1.0`, which a dashboard would render as "100% hallucinating". Renamed to `hallucination_pass_rate`; per-trace fields renamed from `hallucination/refusal` to `hallucination_passed/hallucination_score/refusal_passed/refusal_score`. Drift alerts are unaffected (they only watch `quality_score` and `total_cost_usd`).
+- **P1-1 Missing schedules auth**: `POST/GET/DELETE /schedules` had no `Depends(get_current_tenant)` — any caller could list/delete/trigger any tenant's jobs. Now requires API key + per-tenant isolation (job not owned by tenant returns 404). `POST /schedules/webhook/{job_id}` stays open (external CI), but set `webhook_token` in job.metadata for production.
+- **P1-2 Diagnose couldn't re-run**: `POST /monitoring/diagnose` only diagnosed traces with `quality_diagnostics IS NULL` — after a judge prompt upgrade or correction you couldn't re-run. Added `force: bool = False` parameter to skip the filter.
+- **P2-1 Docstring drift**: `/monitoring/drift` docstring said "past 7 days |z| > 2", actual implementation is 14 days 3σ. Aligned.
+- **P2-2 Synthetic ratio unvalidated**: `easy_ratio + medium_ratio + hard_ratio` not summing to 1 silently produced skewed cases. Added a `model_validator` to auto-normalize.
+
 ### v0.3.0 — Reproducible evaluation runs
 
 - **Golden case versioning**: each case carries a `version`, bumped on edit.
