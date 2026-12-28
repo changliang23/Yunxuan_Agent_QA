@@ -207,7 +207,7 @@ MIT. Self-host, fork, ship. We monetize hosted cloud later — the core stays op
 
 ## Changelog
 
-### v0.4.0 — Calibration, CI gate, statistical stability (2026-12-28)
+### v2.1.0 — Calibration, CI gate, statistical stability (2026-12-28)
 
 Caught up with the Chinese main repo V2.1. Three P0 and five P1 features:
 

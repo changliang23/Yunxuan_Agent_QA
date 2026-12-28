@@ -1,7 +1,7 @@
 [project]
 name = "yunxuan-agent-qa"
-version = "0.3.1"
-description = "Agent Quality Gate - 企业 Agent 质量验证与自动回归平台"
+version = "2.1.0"
+description = "Agent Quality Gate - SDET-grade go/no-go evaluation gate for AI agents"
 requires-python = ">=3.11"
 dependencies = [
     "fastapi>=0.115.0",
