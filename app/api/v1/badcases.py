@@ -1,4 +1,4 @@
-"""Bad case 回流：评测失败的 trace -> 人工 review -> 转正为 golden case。"""
+"""Bad case backflow: evaluation-failed traces → human review → graduate to golden case."""
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
@@ -18,9 +18,9 @@ def backflow_run(
     tenant: Tenant = Depends(get_current_tenant),
     db: Session = Depends(get_db),
 ):
-    """把一次 run 里所有失败的 result 回流成 bad case（pending 状态）。
+    """Flow all failed results from a run into bad cases (pending state).
 
-    已存在同 trace_id 的 bad case 不重复创建。
+    Skips if a bad case already exists for the same trace_id.
     """
     run = (
         db.query(EvaluationRun)
@@ -28,7 +28,7 @@ def backflow_run(
         .first()
     )
     if not run:
-        raise HTTPException(404, "run 不存在")
+        raise HTTPException(404, "run not found")
 
     results = (
         db.query(EvaluationResult)
@@ -39,7 +39,7 @@ def backflow_run(
     created = []
     skipped = 0
     for r in results:
-        # 已有同 trace 的 bad case（任何状态）就跳过，不重复建
+        # skip if a bad case already exists for this trace (any status)
         exists = (
             db.query(BadCase)
             .filter(BadCase.trace_id == r.trace_id)
@@ -51,6 +51,25 @@ def backflow_run(
 
         trace = db.query(Trace).get(r.trace_id)
         case = db.query(GoldenCase).get(r.golden_case_id) if r.golden_case_id else None
+
+        # Extract judge causal analysis from EvaluationResult.metrics (Trace2Skill A- mode).
+        # evaluator writes per-criterion judge results into metrics["judge_details"] list,
+        # each item with causal_mechanism / evidence / judge_verdict. Take the first fail/unknown
+        # item as the causal source for this trace; if all pass or judge disabled, verdict stays pending.
+        metrics = r.metrics if isinstance(r.metrics, dict) else {}
+        judge_details = metrics.get("judge_details") or []
+        causal = ""
+        evidence = {}
+        verdict = "pending"
+        for d in judge_details:
+            if not isinstance(d, dict):
+                continue
+            dv = d.get("judge_verdict")
+            if dv in ("fail", "unknown"):
+                causal = d.get("causal_mechanism", "") or ""
+                evidence = d.get("evidence", {}) or {}
+                verdict = dv
+                break
 
         bc = BadCase(
             tenant_id=tenant.id,
@@ -69,6 +88,9 @@ def backflow_run(
                 "model": trace.model if trace else None,
             },
             failure_reason=r.failure_reason or "",
+            causal_mechanism=causal or None,
+            evidence=evidence or None,
+            judge_verdict=verdict,
             status="pending",
         )
         db.add(bc)
@@ -105,6 +127,9 @@ def list_badcases(
             "expected": b.expected,
             "actual": b.actual,
             "failure_reason": b.failure_reason,
+            "causal_mechanism": b.causal_mechanism,
+            "evidence": b.evidence,
+            "judge_verdict": b.judge_verdict,
             "status": b.status,
             "created_at": b.created_at,
         }
@@ -113,10 +138,10 @@ def list_badcases(
 
 
 class AcceptIn(BaseModel):
-    """接受 bad case：把它固化为一条新的 golden case。
+    """Accept a bad case: freeze it as a new golden case.
 
-    slug 不给就自动用 bc-{id}。
-    可以覆写 expected（人工修正后）。
+    slug defaults to bc-{id} if not given.
+    expected can be overridden (after human correction).
     """
     slug: str | None = None
     description: str | None = None
@@ -137,15 +162,15 @@ def accept_badcase(
         .first()
     )
     if not bc:
-        raise HTTPException(404, "bad case 不存在")
+        raise HTTPException(404, "bad case not found")
     if bc.status != "pending":
-        raise HTTPException(400, f"bad case 已是 {bc.status}，不能重复 accept")
+        raise HTTPException(400, f"bad case is already {bc.status}, cannot accept twice")
 
     slug = payload.slug or f"bc-{bc.id}"
     expected_tools = payload.expected_tools if payload.expected_tools is not None else bc.expected.get("expected_tools", [])
     expected_kw = payload.expected_final_answer_contains if payload.expected_final_answer_contains is not None else bc.expected.get("expected_final_answer_contains", [])
 
-    # 幂等：同 tenant + 同 user_query 的 active golden case 已存在则复用，不重复创建
+    # idempotent: reuse existing active golden case for same tenant + user_query
     existing = (
         db.query(GoldenCase)
         .filter(
@@ -168,7 +193,7 @@ def accept_badcase(
     case = GoldenCase(
         tenant_id=tenant.id,
         slug=slug,
-        description=payload.description or f"从 bad case #{bc.id} 转正: {bc.user_query[:80]}",
+        description=payload.description or f"Graduated from bad case #{bc.id}: {bc.user_query[:80]}",
         user_query=bc.user_query,
         expected_tools=expected_tools,
         expected_final_answer_contains=expected_kw,
@@ -194,7 +219,7 @@ def reject_badcase(
         .first()
     )
     if not bc:
-        raise HTTPException(404, "bad case 不存在")
+        raise HTTPException(404, "bad case not found")
     bc.status = "rejected"
     if reason:
         bc.failure_reason = f"{bc.failure_reason}\n[reject reason] {reason}"

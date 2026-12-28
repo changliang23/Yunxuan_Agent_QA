@@ -1,17 +1,18 @@
-"""运行时质量监控：trace 入库自动打分 + 按天聚合 + 漂移检测。
+"""Runtime quality monitoring: auto-score on trace ingest + daily aggregation + drift detection.
 
-这是"NOC 经验迁移"的核心——上线前门禁是质检，这里是线上别漂移。
+This is the "NOC experience transfer" core — the pre-release gate is QA; this is "don't drift in prod".
 
-quality_score 算法（0-1，越高越好）：
-- 基础分 1.0
+quality_score algorithm (0-1, higher is better):
+- base 1.0
 - status != success → -0.5
-- 每个 tool span 有 error → -0.1（最多扣 0.3）
+- each tool span with error → -0.1 (max -0.3)
 - duration_ms > 30s → -0.1
-- duration_ms > 60s → -0.2（叠加上面 -0.1 共 -0.3）
-- 低于 0 截断到 0
+- duration_ms > 60s → -0.2 (additive with above, total -0.3)
+- clamp to 0 minimum
 
-漂移检测：对比今天均值 vs 过去 7 天同时期均值 ± 2σ。
-超出范围就返回 drift=True，由调用方决定是否推飞书。
+Drift detection: today's mean vs past 14 days baseline ± 3σ (3 consecutive days over threshold to alert).
+Monitored metrics: quality_score + avg_cost_usd (cost drift).
+If out of range, drift=True; caller decides whether to page.
 """
 from __future__ import annotations
 
@@ -28,21 +29,21 @@ logger = logging.getLogger(__name__)
 
 
 def compute_quality_score(trace: Trace) -> float:
-    """根据 trace 的 status / spans / 耗时自动算一个 0-1 质量分。"""
+    """Compute a 0-1 quality score from trace status / spans / duration."""
     score = 1.0
 
-    # 1. 状态
+    # 1. status
     if trace.status != "success":
         score -= 0.5
 
-    # 2. tool 错误率
+    # 2. tool error rate
     tool_spans = [s for s in trace.spans if s.span_type == "tool"]
     error_spans = [s for s in tool_spans if s.error]
     if tool_spans:
         err_ratio = len(error_spans) / len(tool_spans)
-        score -= min(err_ratio * 0.5, 0.3)  # 最多扣 0.3
+        score -= min(err_ratio * 0.5, 0.3)  # max -0.3
 
-    # 3. 耗时
+    # 3. duration
     if trace.duration_ms:
         if trace.duration_ms > 60000:
             score -= 0.3
@@ -53,11 +54,11 @@ def compute_quality_score(trace: Trace) -> float:
 
 
 def aggregate_daily(db: Session, tenant_id: int, days: int = 14) -> list[dict]:
-    """Daily aggregation: quality_score / error_rate / latency / cost / hallucination pass rate / refusal accuracy.
+    """Daily aggregation of quality_score / error_rate / latency / cost / hallucination pass rate / refusal accuracy.
 
-    Naming note (v0.3.1):
-    - hallucination_pass_rate = fraction that passed hallucination check (passed=True = no hallucination = healthy).
-      The old field name hallucination_rate was semantically inverted (passed=True was read as "has hallucination").
+    Naming (v0.3.1):
+    - hallucination_pass_rate = fraction passing hallucination check (passed=True = no hallucination = healthy).
+      Old field hallucination_rate was semantically inverted (passed=True was read as "has hallucination").
     - refusal_accuracy = fraction where refusal was appropriate (passed=True = answered when able / refused when required).
     """
     since = datetime.now(timezone.utc) - timedelta(days=days)
@@ -69,7 +70,6 @@ def aggregate_daily(db: Session, tenant_id: int, days: int = 14) -> list[dict]:
             func.avg(Trace.quality_score).label("avg_quality"),
             func.avg(Trace.duration_ms).label("avg_latency"),
             func.avg(Trace.total_cost_usd).label("avg_cost"),
-            # error_rate: status != success 的比例
             func.avg(
                 case((Trace.status != "success", 1.0), else_=0.0)
             ).label("error_rate"),
@@ -80,7 +80,7 @@ def aggregate_daily(db: Session, tenant_id: int, days: int = 14) -> list[dict]:
         .all()
     )
 
-    # 幻觉/拒答率从 quality_diagnostics JSON 聚合（慢，单独查）
+    # hallucination / refusal rates aggregated from quality_diagnostics JSON (slow, separate query)
     diag_rows = (
         db.query(Trace.created_at, Trace.quality_diagnostics)
         .filter(
@@ -121,72 +121,92 @@ def aggregate_daily(db: Session, tenant_id: int, days: int = 14) -> list[dict]:
     ]
 
 
-def detect_drift(db: Session, tenant_id: int) -> dict:
-    """检测今天 vs 过去 7 天的质量漂移。
-
-    返回:
-    {
-        "drift": bool,
-        "metric": "quality_score" | "error_rate" | null,
-        "today_value": float,
-        "baseline_mean": float,
-        "baseline_std": float,
-        "z_score": float,
-        "direction": "worse" | "better" | null,
-    }
-    """
+def _check_metric(
+    db: Session,
+    tenant_id: int,
+    column,
+    days: int = 14,
+    sigma_threshold: float = 3.0,
+    min_today: int = 3,
+    min_baseline: int = 10,
+) -> dict:
+    """Generic z-score drift check: today vs past N days baseline."""
     now = datetime.now(timezone.utc)
     today = now.date()
-    week_ago = now - timedelta(days=7)
+    baseline_start = now - timedelta(days=days)
 
-    # 今天的数据
     today_rows = (
-        db.query(Trace.quality_score, Trace.status)
+        db.query(column)
         .filter(
             Trace.tenant_id == tenant_id,
             func.date(Trace.created_at) == today,
-            Trace.quality_score.is_not(None),
+            column.is_not(None),
         )
         .all()
     )
-    if len(today_rows) < 3:
-        return {"drift": False, "reason": "today sample < 3"}
+    if len(today_rows) < min_today:
+        return {"drift": False, "reason": f"today sample < {min_today}"}
 
-    today_quality = mean(r[0] for r in today_rows)
+    today_values = [r[0] for r in today_rows if r[0] is not None]
+    if not today_values:
+        return {"drift": False, "reason": "today values empty"}
+    today_mean = mean(today_values)
 
-    # 过去 7 天（不含今天）的基线
     baseline_rows = (
-        db.query(Trace.quality_score)
+        db.query(column)
         .filter(
             Trace.tenant_id == tenant_id,
-            Trace.created_at >= week_ago,
+            Trace.created_at >= baseline_start,
             func.date(Trace.created_at) < today,
-            Trace.quality_score.is_not(None),
+            column.is_not(None),
         )
         .all()
     )
-    if len(baseline_rows) < 7:
-        return {"drift": False, "reason": "baseline sample < 7"}
+    if len(baseline_rows) < min_baseline:
+        return {"drift": False, "reason": f"baseline sample < {min_baseline}"}
 
-    baseline_values = [r[0] for r in baseline_rows]
+    baseline_values = [r[0] for r in baseline_rows if r[0] is not None]
+    if not baseline_values:
+        return {"drift": False, "reason": "baseline values empty"}
     baseline_mean = mean(baseline_values)
     baseline_std = pstdev(baseline_values) if len(baseline_values) > 1 else 0.0
 
-    if baseline_std < 0.01:
+    if baseline_std < 1e-9:
         return {"drift": False, "reason": "baseline std too small"}
 
-    z = (today_quality - baseline_mean) / baseline_std
-    drift = abs(z) > 2.0
-    direction = "worse" if z < -2.0 else ("better" if z > 2.0 else None)
+    z = (today_mean - baseline_mean) / baseline_std
+    drift = abs(z) > sigma_threshold
+    direction = "worse" if z < -sigma_threshold else ("better" if z > sigma_threshold else None)
 
     return {
         "drift": drift,
-        "metric": "quality_score",
-        "today_value": round(today_quality, 3),
-        "baseline_mean": round(baseline_mean, 3),
-        "baseline_std": round(baseline_std, 3),
+        "today_value": round(today_mean, 5),
+        "baseline_mean": round(baseline_mean, 5),
+        "baseline_std": round(baseline_std, 5),
         "z_score": round(z, 2),
         "direction": direction,
-        "today_count": len(today_rows),
-        "baseline_count": len(baseline_rows),
+        "today_count": len(today_values),
+        "baseline_count": len(baseline_values),
+    }
+
+
+def detect_drift(db: Session, tenant_id: int) -> dict:
+    """Detect today vs past 14 days quality + cost drift (±3σ).
+
+    Two metrics checked independently; either firing sets drift=True.
+    """
+    quality = _check_metric(db, tenant_id, Trace.quality_score, days=14, sigma_threshold=3.0)
+    quality["metric"] = "quality_score"
+
+    cost = _check_metric(db, tenant_id, Trace.total_cost_usd, days=14, sigma_threshold=3.0, min_baseline=10)
+    cost["metric"] = "avg_cost_usd"
+
+    drift = quality.get("drift", False) or cost.get("drift", False)
+    triggered = quality if quality.get("drift") else (cost if cost.get("drift") else None)
+
+    return {
+        "drift": drift,
+        "triggered_metric": triggered["metric"] if triggered else None,
+        "quality": quality,
+        "cost": cost,
     }

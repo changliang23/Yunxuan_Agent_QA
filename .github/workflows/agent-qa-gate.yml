@@ -1,0 +1,66 @@
+name: Agent QA Gate
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+  push:
+    branches: [main]
+
+jobs:
+  qa-gate:
+    runs-on: ubuntu-latest
+    # Fork PRs need maintainer approval to run (prevents burning eval quota)
+    if: |
+      github.event_name == 'push' ||
+      (github.event.pull_request.head.repo.full_name == github.repository) ||
+      github.event_name == 'pull_request' && contains(github.event.pull_request.labels.*.name, 'qa:run')
+    steps:
+      - name: Run Agent QA gate
+        env:
+          QA_API_URL: ${{ secrets.QA_API_URL }}
+          QA_API_KEY: ${{ secrets.QA_API_KEY }}
+        run: |
+          set -euo pipefail
+
+          # 1. Run gate (pull recent traces, match golden cases, 30s go/no-go)
+          RESP=$(curl -sS -X POST "$QA_API_URL/api/v1/evaluations/gate/run" \
+            -H "Authorization: Bearer $QA_API_KEY" \
+            -H "Content-Type: application/json" \
+            -d '{"limit": 50, "min_pass_rate": 0.9}')
+
+          echo "$RESP" | jq .
+
+          EXIT_CODE=$(echo "$RESP" | jq -r '.exit_code')
+          RUN_ID=$(echo "$RESP" | jq -r '.run_id')
+
+          # 2. Fetch approved baseline (most recent run with pass_rate>=95%)
+          BASELINE=$(curl -sS "$QA_API_URL/api/v1/ci/baselines?limit=1" \
+            -H "Authorization: Bearer $QA_API_KEY")
+          BASELINE_ID=$(echo "$BASELINE" | jq -r '.[0].id // empty')
+
+          # 3. Render PR comment (with regression-budget check)
+          if [ -n "$BASELINE_ID" ]; then
+            COMMENT=$(curl -sS -X POST "$QA_API_URL/api/v1/ci/pr-comment" \
+              -H "Authorization: Bearer $QA_API_KEY" \
+              -H "Content-Type: application/json" \
+              -d "{\"run_id\": $RUN_ID, \"baseline_run_id\": $BASELINE_ID}")
+          else
+            COMMENT=$(curl -sS -X POST "$QA_API_URL/api/v1/ci/pr-comment" \
+              -H "Authorization: Bearer $QA_API_KEY" \
+              -H "Content-Type: application/json" \
+              -d "{\"run_id\": $RUN_ID}")
+          fi
+
+          echo "::group::PR comment"
+          echo "$COMMENT" | jq -r '.markdown'
+          echo "::endgroup::"
+
+          # 4. Post the comment on the PR (only on pull_request events)
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            echo "$COMMENT" | jq -r '.markdown' > /tmp/comment.md
+            gh pr comment "${{ github.event.pull_request.number }}" \
+              --body-file /tmp/comment.md
+          fi
+
+          # 5. Non-zero exit fails the Action, blocking merge
+          exit "$EXIT_CODE"

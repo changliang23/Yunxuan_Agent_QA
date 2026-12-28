@@ -6,6 +6,8 @@ from fastapi.staticfiles import StaticFiles
 
 from app.api.v1 import (
     badcases,
+    calibration,
+    ci,
     demo,
     evaluations,
     golden,
@@ -13,6 +15,9 @@ from app.api.v1 import (
     langfuse,
     monitoring,
     otlp,
+    production,
+    prompts,
+    redteam,
     schedules,
     subscription,
     synthetic,
@@ -37,7 +42,7 @@ app = FastAPI(
         "- Trajectory root-cause analysis\n"
         "- CI/CD gate via exit_code\n"
     ),
-    version="0.3.0",
+    version="0.4.0",
     docs_url="/docs",
     openapi_url="/openapi.json",
 )
@@ -55,6 +60,11 @@ app.include_router(monitoring.router, prefix=settings.api_prefix)
 app.include_router(demo.router, prefix=settings.api_prefix)
 app.include_router(langfuse.router, prefix=settings.api_prefix)
 app.include_router(subscription.router, prefix=settings.api_prefix)
+app.include_router(ci.router, prefix=settings.api_prefix)
+app.include_router(calibration.router, prefix=settings.api_prefix)
+app.include_router(prompts.router, prefix=settings.api_prefix)
+app.include_router(production.router, prefix=settings.api_prefix)
+app.include_router(redteam.router, prefix=settings.api_prefix)
 
 # 静态前端
 STATIC_DIR = Path(__file__).resolve().parent.parent / "static"

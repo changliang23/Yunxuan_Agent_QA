@@ -39,3 +39,4 @@ docs/report.html
 # Node / TS SDK
 sdk/typescript/node_modules/
 node_modules/
+data/audit_logs/

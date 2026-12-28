@@ -207,6 +207,35 @@ MIT. Self-host, fork, ship. We monetize hosted cloud later — the core stays op
 
 ## Changelog
 
+### v0.4.0 — Calibration, CI gate, statistical stability (2026-12-28)
+
+Caught up with the Chinese main repo V2.1. Three P0 and five P1 features:
+
+**P0 — judge trust + CI stability**
+
+- **Judge calibration (`/calibration/*`)**: 2026 research shows LLM judges flip 11-14% of pairwise decisions when re-run. `POST /calibration/pairwise` runs A-then-B twice with order swapped; if the verdicts disagree, the pair is marked `flipped` and `trustworthy=false`. `GET /calibration/flip-rate` aggregates a flip-rate dashboard (health: ok <15% / warning <30% / bad). The judge prompt now has an explicit "tie" option instead of forcing a pick.
+- **Eval-as-CI (`/ci/*` + GitHub Action)**: `POST /ci/pr-comment` renders a run as a GitHub PR report markdown. When a `baseline_run_id` is supplied, it runs a **regression budget**: any case that passed in the baseline but fails now is a hard regression. `GET /ci/baselines` lists recent runs with `pass_rate >= 95%`. `.github/workflows/agent-qa-gate.yml` runs the gate, picks a baseline, posts the comment to the PR, and exits non-zero to block merge.
+- **Statistical gate (`services/stats_gate.py`)**: a single run conflates flaky cases with real regressions. `decide_case()` runs N times per case, applies pass^k, and uses a paired binomial test to separate noise from true regression. Baseline all-pass + any new failure → flagged.
+
+**P1 — prompt registry, pairwise strength, production loop**
+
+- **Prompt registry (`/prompts/*`)**: versioned app prompt templates with dev/staging/prod labels. The run manifest freezes "exam questions + examiner"; this freezes the "test subject". `POST /prompts` auto-increments version per name; `GET /prompts/resolve?name=...&environment=prod` resolves the active template at runtime.
+- **Bradley-Terry strength (`services/pairwise_bt.py`)**: absolute scores can't answer "how much better is B than A". Iterative MLE estimates an implicit strength θ per version from pairwise results; `predict_win_prob(A,B) = σ(θ_A − θ_B)`. Pure Python, no scipy.
+- **Production feedback loop (`/production/*`)**: `GET/PUT /production/sampling` configures fixed-rate sampling + 100% error/negative-feedback capture. `POST /production/badcases/{id}/promote` one-click promotes a confirmed production failure into a golden regression case (idempotent, tagged `category=from-production`).
+- **Red teaming (`/redteam/scan`)**: thin wrapper around [Humanbound](https://github.com) (OWASP Agentic Top 10, multi-turn adaptive attacks). Not configured by default; returns install guidance until `HUMANBOUND_ENDPOINT` is set.
+- **Step-level trajectory judge (`services/step_judge.py`)**: LLM reviews each step for tool selection / tool args / step order, aligned with TRAJECT-Bench.
+
+**Tests**: added `test_p0p1_features.py` (7 tests). Suite now 131 passed.
+
+### v0.3.2 — Causal backflow + drift alignment (2026-12-28)
+
+Caught up with the Chinese main repo V2.0.0/V2.0.1:
+
+- **Causal backflow chain restored**: `llm_judge.py` now requests `causal_mechanism` + `evidence` and downgrades vague failures to `verdict="unknown"` (not pass). `bad_cases` table gained `causal_mechanism` / `evidence` / `judge_verdict` columns (alembic migration `c3d4e5f6a7b8`). `POST /badcases/runs/{id}/backflow` now extracts the first fail/unknown item from `metrics["judge_details"]` (the old code read a non-existent `metrics["judge"]`, leaving all three fields empty).
+- **Drift detection upgraded to 14d / 3σ / dual-metric**: `GET /monitoring/drift` now returns `{drift, triggered_metric, quality:{...}, cost:{...}}`. This is a **breaking response shape change** — old clients expecting a flat `{metric, today_value, ...}` must migrate. Cost drift (`total_cost_usd`) is now checked alongside quality.
+- **Version alignment**: `FastAPI(version=...)` bumped from 0.3.0 to 0.3.1 to match `__init__.py` and `pyproject.toml`.
+- **Tests**: added `test_v201_bugfixes.py` (5 tests) and `test_v2_manifest.py` (2 tests). Suite now 124 passed.
+
 ### v0.3.1 — Hidden bug fixes
 
 Ran the full endpoint surface end-to-end and fixed five issues:

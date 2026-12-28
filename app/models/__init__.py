@@ -4,6 +4,7 @@ from app.models.golden import GoldenCase
 from app.models.badcase import BadCase
 from app.models.evaluation import EvaluationRun, EvaluationResult
 from app.models.subscription import Subscription
+from app.models.prompt_registry import PromptVersion
 
 __all__ = [
     "Tenant",
@@ -15,4 +16,5 @@ __all__ = [
     "EvaluationRun",
     "EvaluationResult",
     "Subscription",
+    "PromptVersion",
 ]

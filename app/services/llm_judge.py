@@ -1,11 +1,12 @@
-"""LLM-as-a-Judge 裁判模块（QA 项目移植版）。
+"""LLM-as-a-Judge module.
 
-与主项目 app/evaluation/llm_judge.py 同源，但：
-- 去掉 langchain 依赖，直接 httpx 调 OpenAI 兼容 /chat/completions
-- 去掉 LLMRouter 依赖，用 settings.judge_* 配置
-- 保留 fail-closed、JSON 容错提取、单例模式
+Ports from the main project but:
+- no langchain dependency; calls OpenAI-compatible /chat/completions directly via httpx
+- no LLMRouter; uses settings.judge_* config
+- keeps fail-closed, JSON fault-tolerant extraction, singleton pattern
 
-仅用于语义/主观质量评估，确定性评估（状态/工具/关键词）走 evaluator.py 的硬规则。
+Used only for semantic / subjective quality scoring. Deterministic evaluation
+(status / tool selection / keywords) goes through evaluator.py hard rules.
 """
 from __future__ import annotations
 
@@ -21,24 +22,32 @@ from app.config import settings
 logger = logging.getLogger(__name__)
 
 
-JUDGE_SYSTEM_PROMPT = """你是一个严格的 AI 质量评估裁判。你的任务是根据给定的评判标准，
-对评估对象进行公正、客观的评分和判断。
+JUDGE_SYSTEM_PROMPT = """You are a strict AI quality evaluation judge. Your task is to score the
+target against the given criterion, fairly and objectively.
 
-输出要求：
-- 必须输出合法 JSON，不要有任何额外文本
-- JSON 结构：{"score": 0.0~1.0, "passed": true/false, "reasoning": "简短评分理由"}
-- score 为 0 到 1 之间的浮点数
-- passed 表示是否通过该评估项
-- reasoning 用中文，不超过 100 字，说明评分依据
+Output requirements:
+- Must output valid JSON only, no extra text
+- JSON shape: {
+    "score": 0.0~1.0,
+    "passed": true/false,
+    "reasoning": "brief justification (<=100 words)",
+    "causal_mechanism": "if not passed, one sentence identifying the root cause (which tool / step / judgment was wrong); if passed or undeterminable, empty string",
+    "evidence": {"key_observation": "key evidence supporting the verdict", "expected": "expected", "actual": "actual"}
+  }
+- score is a float between 0 and 1
+- passed indicates whether the target passes the criterion
+- causal_mechanism must be an actionable causal description (e.g. "missing test.run tool call"),
+  not a vague "answer is not good enough" or "mediocre quality". If no concrete cause can be found,
+  return empty string (the system will mark verdict=unknown, not pass).
 """
 
 
 def _parse_json(text: str) -> dict[str, Any] | None:
-    """从 LLM 输出中容错地提取 JSON。"""
+    """Extract JSON fault-tolerantly from LLM output."""
     if not text:
         return None
     text = text.strip()
-    # 剥 markdown fence
+    # strip markdown fence
     text = re.sub(r"^```(?:json)?\s*", "", text)
     text = re.sub(r"\s*```$", "", text)
     try:
@@ -54,10 +63,10 @@ def _parse_json(text: str) -> dict[str, Any] | None:
 
 
 class LLMJudge:
-    """LLM 裁判。
+    """LLM judge.
 
-    调用 OpenAI 兼容接口对语义/主观维度评分。
-    fail-closed：LLM 故障判 0 分未通过，避免把故障伪装成合格。
+    Calls OpenAI-compatible endpoint to score semantic / subjective dimensions.
+    fail-closed: on LLM failure, score=0 and not passed, so failures aren't masked as passes.
     """
 
     def __init__(self) -> None:
@@ -86,30 +95,34 @@ class LLMJudge:
         target_description: str,
         context: str = "",
     ) -> dict[str, Any]:
-        """执行单次 LLM 裁判。
+        """Run a single LLM judge pass.
 
         Returns:
-            {"score": float, "passed": bool, "reasoning": str, "from_llm": bool}
+            {"score": float, "passed": bool, "reasoning": str,
+             "causal_mechanism": str, "evidence": dict, "judge_verdict": str, "from_llm": bool}
         """
         if not settings.judge_enabled:
             return {
                 "score": 0.0,
                 "passed": False,
-                "reasoning": "judge_enabled=false，跳过",
+                "reasoning": "judge_enabled=false, skipped",
+                "causal_mechanism": "",
+                "evidence": {},
+                "judge_verdict": "unknown",
                 "from_llm": False,
             }
 
         prompt = f"""
-【评判标准】
+[Criterion]
 {criterion}
 
-【被评估对象】
+[Target under evaluation]
 {target_description}
 
-【额外上下文】
-{context or "无"}
+[Additional context]
+{context or "none"}
 
-请根据评判标准，对被评估对象进行评分。输出严格的 JSON 格式。
+Score the target against the criterion. Output strict JSON.
 """.strip()
 
         try:
@@ -136,30 +149,48 @@ class LLMJudge:
 
             parsed = _parse_json(content)
             if parsed is None:
-                raise ValueError(f"Judge JSON 解析失败: {content[:200]}")
+                raise ValueError(f"Judge JSON parse failed: {content[:200]}")
 
             score = float(parsed.get("score", 0.5))
             score = max(0.0, min(1.0, score))
             passed = bool(parsed.get("passed", score >= 0.6))
             reasoning = str(parsed.get("reasoning", ""))[:200]
+            causal_mechanism = str(parsed.get("causal_mechanism", "")).strip()
+            evidence = parsed.get("evidence") if isinstance(parsed.get("evidence"), dict) else {}
+
+            # Trace2Skill A- mode: fail but no causal mechanism = unknown (not pass).
+            # Prevents judge silence (mid score but can't explain why) from polluting the golden set.
+            if not passed:
+                if len(causal_mechanism) < 10 or causal_mechanism.lower() in ("none", "n/a", "undeterminable"):
+                    verdict = "unknown"
+                else:
+                    verdict = "fail"
+            else:
+                verdict = "pass"
 
             logger.info(
                 f"LLM Judge: criterion={criterion[:30]}..., "
-                f"score={score:.3f}, passed={passed}"
+                f"score={score:.3f}, passed={passed}, verdict={verdict}"
             )
 
             return {
                 "score": score,
                 "passed": passed,
                 "reasoning": reasoning,
+                "causal_mechanism": causal_mechanism,
+                "evidence": evidence,
+                "judge_verdict": verdict,
                 "from_llm": True,
             }
         except Exception as e:
-            logger.warning(f"LLM Judge 调用失败，fail-closed: {e}")
+            logger.warning(f"LLM Judge call failed, fail-closed: {e}")
             return {
                 "score": 0.0,
                 "passed": False,
-                "reasoning": f"LLM 调用失败，fail-closed: {str(e)[:80]}",
+                "reasoning": f"LLM call failed, fail-closed: {str(e)[:80]}",
+                "causal_mechanism": "",
+                "evidence": {},
+                "judge_verdict": "unknown",
                 "from_llm": False,
             }
 
@@ -169,7 +200,7 @@ class LLMJudge:
         target_description: str,
         context: str = "",
     ) -> list[dict[str, Any]]:
-        """批量执行多个评判标准。
+        """Run multiple criteria against the same target.
 
         Args:
             criteria: [{"name": "...", "description": "..."}]
@@ -186,12 +217,12 @@ class LLMJudge:
         return results
 
 
-# 单例
+# singleton
 _judge_instance: LLMJudge | None = None
 
 
 def get_llm_judge() -> LLMJudge:
-    """获取 LLM 裁判单例。"""
+    """Get the LLM judge singleton."""
     global _judge_instance
     if _judge_instance is None:
         _judge_instance = LLMJudge()
