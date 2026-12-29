@@ -30,8 +30,9 @@ jobs:
 
           echo "$RESP" | jq .
 
-          EXIT_CODE=$(echo "$RESP" | jq -r '.exit_code')
-          RUN_ID=$(echo "$RESP" | jq -r '.run_id')
+          # Default to fail (exit 1) if gate returns an error JSON without exit_code
+          EXIT_CODE=$(echo "$RESP" | jq -r '.exit_code // 1')
+          RUN_ID=$(echo "$RESP" | jq -r '.run_id // empty')
 
           # 2. Fetch approved baseline (most recent run with pass_rate>=95%)
           BASELINE=$(curl -sS "$QA_API_URL/api/v1/ci/baselines?limit=1" \
