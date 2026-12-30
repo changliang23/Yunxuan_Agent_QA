@@ -1,6 +1,6 @@
-"""行业模板加载器。
+"""Industry template loader.
 
-从 data/templates/ 下所有 .json 文件加载预置模板，供一键导入 tenant。
+Loads prebuilt templates from every .json file under data/templates/ for one-click tenant import.
 """
 from __future__ import annotations
 
@@ -12,17 +12,17 @@ _TEMPLATES_DIR = Path(__file__).resolve().parent.parent.parent / "data" / "templ
 
 
 def _load_all() -> dict[str, Any]:
-    """合并 data/templates/ 下所有 json 文件。"""
+    """Merge all json files under data/templates/."""
     merged: dict[str, Any] = {"industries": {}, "multiturn_suites": []}
     for f in sorted(_TEMPLATES_DIR.glob("*.json")):
         with open(f, "r", encoding="utf-8") as fh:
             data = json.load(fh)
-        # 单文件格式：要么 {industries: {...}}，要么 {cases: [...]} 扁平
+        # Single-file format: either {industries: {...}} or a flat {cases: [...]}
         if "industries" in data:
             merged["industries"].update(data["industries"])
         if "multiturn_suites" in data:
             merged["multiturn_suites"].extend(data["multiturn_suites"])
-        # 扁平格式（如 customer_service_50.json）：直接是一个 industry
+        # Flat format (e.g. customer_service_50.json): directly an industry
         if "cases" in data and "industry_id" in data:
             merged["industries"][data["industry_id"]] = {
                 "name": data.get("name", data["industry_id"]),
@@ -40,7 +40,7 @@ def load_templates(path: str | Path | None = None) -> dict[str, Any]:
 
 
 def list_industries(path: str | Path | None = None) -> list[dict[str, Any]]:
-    """返回 [{industry_id, name, description, case_count}]。"""
+    """Returns [{industry_id, name, description, case_count}]."""
     data = load_templates(path)
     result = []
     for ind_id, ind in data.get("industries", {}).items():

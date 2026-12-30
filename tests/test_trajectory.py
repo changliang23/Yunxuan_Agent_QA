@@ -1,4 +1,4 @@
-"""Trajectory Analyzer 单元测试。"""
+"""Trajectory Analyzer unit tests."""
 from __future__ import annotations
 
 from app.services.trajectory import TrajectoryAnalyzer
@@ -25,13 +25,13 @@ def _make_spans(
             "latency_ms": slow_step_ms if i == 0 else 100,
             "error": (i / total_steps) < error_rate,
         })
-    # 控制成功率：前 N 个 tool 标记 error
+    # Control success rate: mark the first N tool spans as errors
     if tool_success_rate < 1.0:
         fail_count = int(tool_calls * (1 - tool_success_rate))
         for i in range(min(fail_count, tool_calls)):
             spans[i]["error"] = True
     if loop:
-        # 制造 [A, B, A, B, A, B] 循环
+        # Build an [A, B, A, B, A, B] loop
         for i, s in enumerate(spans):
             s["name"] = "A" if i % 2 == 0 else "B"
     return spans
@@ -60,7 +60,7 @@ def test_low_tool_success_rate_issue():
 
 
 def test_redundant_tool_calls_issue():
-    # 4 次调用都用同一个工具
+    # 4 calls all using the same tool
     spans = _make_spans(tool_calls=4, unique_tools=1, total_steps=4)
     metrics, issues = TrajectoryAnalyzer().analyze(spans)
     assert metrics.redundant_tool_calls > 0

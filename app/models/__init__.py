@@ -5,6 +5,8 @@ from app.models.badcase import BadCase
 from app.models.evaluation import EvaluationRun, EvaluationResult
 from app.models.subscription import Subscription
 from app.models.prompt_registry import PromptVersion
+from app.models.redteam import RedteamScan
+from app.models.badcase_cluster import BadCaseCluster
 
 __all__ = [
     "Tenant",
@@ -17,4 +19,6 @@ __all__ = [
     "EvaluationResult",
     "Subscription",
     "PromptVersion",
+    "RedteamScan",
+    "BadCaseCluster",
 ]

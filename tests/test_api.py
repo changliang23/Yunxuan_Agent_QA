@@ -1,4 +1,4 @@
-"""端到端测试：trace 接入 -> golden case -> 评测 -> batch/gate/compare。"""
+"""End-to-end tests: trace ingest -> golden case -> evaluation -> batch/gate/compare."""
 import pytest
 from fastapi.testclient import TestClient
 
@@ -76,7 +76,7 @@ def test_trace_ingest_and_list(client_with_key):
     r = c.get("/api/v1/traces", headers=h)
     assert len(r.json()) == 1
 
-    # 幂等
+    # Idempotent
     c.post("/api/v1/traces", json={
         "external_id": "t-1", "user_query": "test", "status": "success",
     }, headers=h)
@@ -85,8 +85,8 @@ def test_trace_ingest_and_list(client_with_key):
 
 def test_evaluation_pass(client_with_key):
     c, h = client_with_key
-    _mk_golden(c, h, "weather", "北京天气", tools=["weather"], contains=["北京"])
-    tid = _mk_trace(c, h, "t-eval", "北京天气", tools=["weather"], answer="北京今天阴")
+    _mk_golden(c, h, "weather", "Beijing weather", tools=["weather"], contains=["Beijing"])
+    tid = _mk_trace(c, h, "t-eval", "Beijing weather", tools=["weather"], answer="Beijing overcast today")
 
     r = c.post("/api/v1/evaluations/trace", json={"trace_id": tid}, headers=h)
     assert r.status_code == 200
@@ -97,8 +97,8 @@ def test_evaluation_pass(client_with_key):
 
 def test_evaluation_fail_missing_tool(client_with_key):
     c, h = client_with_key
-    _mk_golden(c, h, "weather", "北京天气", tools=["weather", "calculator"])
-    tid = _mk_trace(c, h, "t-fail", "北京天气", tools=["weather"])
+    _mk_golden(c, h, "weather", "Beijing weather", tools=["weather", "calculator"])
+    tid = _mk_trace(c, h, "t-fail", "Beijing weather", tools=["weather"])
 
     r = c.post("/api/v1/evaluations/trace", json={"trace_id": tid}, headers=h)
     body = r.json()
@@ -108,11 +108,11 @@ def test_evaluation_fail_missing_tool(client_with_key):
 
 def test_batch_evaluate(client_with_key):
     c, h = client_with_key
-    _mk_golden(c, h, "w1", "北京天气", tools=["weather"])
-    _mk_golden(c, h, "w2", "上海天气", tools=["weather"])
-    t1 = _mk_trace(c, h, "b-1", "北京天气", tools=["weather"])
-    t2 = _mk_trace(c, h, "b-2", "上海天气", tools=["weather", "calculator"])  # 多工具但没在 expected 里，仍 pass（不强制）
-    t3 = _mk_trace(c, h, "b-3", "未注册问题", tools=[])
+    _mk_golden(c, h, "w1", "Beijing weather", tools=["weather"])
+    _mk_golden(c, h, "w2", "Shanghai weather", tools=["weather"])
+    t1 = _mk_trace(c, h, "b-1", "Beijing weather", tools=["weather"])
+    t2 = _mk_trace(c, h, "b-2", "Shanghai weather", tools=["weather", "calculator"])  # Extra tool not in expected; still passes (not required to match exactly)
+    t3 = _mk_trace(c, h, "b-3", "unregistered question", tools=[])
 
     r = c.post("/api/v1/evaluations/batch", json={"trace_ids": [t1, t2, t3]}, headers=h)
     assert r.status_code == 200
@@ -125,9 +125,9 @@ def test_batch_evaluate(client_with_key):
 
 def test_gate_fail_below_threshold(client_with_key):
     c, h = client_with_key
-    _mk_golden(c, h, "w1", "北京天气", tools=["weather", "calculator"])
-    t1 = _mk_trace(c, h, "g-1", "北京天气", tools=["weather"])  # 缺 calculator -> fail
-    t2 = _mk_trace(c, h, "g-2", "上海天气", tools=["weather"])  # 没匹配 golden
+    _mk_golden(c, h, "w1", "Beijing weather", tools=["weather", "calculator"])
+    t1 = _mk_trace(c, h, "g-1", "Beijing weather", tools=["weather"])  # Missing calculator -> fail
+    t2 = _mk_trace(c, h, "g-2", "Shanghai weather", tools=["weather"])  # No matching golden
 
     r = c.post("/api/v1/evaluations/gate", json={
         "trace_ids": [t1, t2],
@@ -142,10 +142,10 @@ def test_gate_fail_below_threshold(client_with_key):
 
 def test_gate_pass(client_with_key):
     c, h = client_with_key
-    _mk_golden(c, h, "w1", "北京天气", tools=["weather"])
-    _mk_golden(c, h, "w2", "上海天气", tools=["weather"])
-    t1 = _mk_trace(c, h, "ok-1", "北京天气", tools=["weather"])
-    t2 = _mk_trace(c, h, "ok-2", "上海天气", tools=["weather"])
+    _mk_golden(c, h, "w1", "Beijing weather", tools=["weather"])
+    _mk_golden(c, h, "w2", "Shanghai weather", tools=["weather"])
+    t1 = _mk_trace(c, h, "ok-1", "Beijing weather", tools=["weather"])
+    t2 = _mk_trace(c, h, "ok-2", "Shanghai weather", tools=["weather"])
 
     r = c.post("/api/v1/evaluations/gate", json={
         "trace_ids": [t1, t2],
@@ -159,8 +159,8 @@ def test_gate_pass(client_with_key):
 
 def test_runs_list_and_detail(client_with_key):
     c, h = client_with_key
-    _mk_golden(c, h, "w1", "北京天气", tools=["weather"])
-    t1 = _mk_trace(c, h, "r-1", "北京天气", tools=["weather"])
+    _mk_golden(c, h, "w1", "Beijing weather", tools=["weather"])
+    t1 = _mk_trace(c, h, "r-1", "Beijing weather", tools=["weather"])
     c.post("/api/v1/evaluations/gate", json={"trace_ids": [t1]}, headers=h)
 
     runs = c.get("/api/v1/evaluations/runs", headers=h).json()
@@ -174,12 +174,12 @@ def test_runs_list_and_detail(client_with_key):
 
 def test_compare_models(client_with_key):
     c, h = client_with_key
-    _mk_golden(c, h, "w1", "北京天气", tools=["weather"])
-    # 两个模型跑同一问题
-    t1 = _mk_trace(c, h, "m-a-1", "北京天气", tools=["weather"], model="qwen-plus", cost=0.001, dur=300)
-    t2 = _mk_trace(c, h, "m-b-1", "北京天气", tools=["weather", "calculator"], model="gpt-4o", cost=0.01, dur=800)
+    _mk_golden(c, h, "w1", "Beijing weather", tools=["weather"])
+    # Two models run the same question
+    t1 = _mk_trace(c, h, "m-a-1", "Beijing weather", tools=["weather"], model="qwen-plus", cost=0.001, dur=300)
+    t2 = _mk_trace(c, h, "m-b-1", "Beijing weather", tools=["weather", "calculator"], model="gpt-4o", cost=0.01, dur=800)
 
-    # 跑一次 batch 把两条都评测了
+    # Run one batch to evaluate both
     c.post("/api/v1/evaluations/batch", json={"trace_ids": [t1, t2]}, headers=h)
 
     r = c.get("/api/v1/evaluations/compare", headers=h)
@@ -188,5 +188,5 @@ def test_compare_models(client_with_key):
     assert "qwen-plus" in models
     assert "gpt-4o" in models
     assert models["qwen-plus"]["pass_rate"] == 1.0
-    # gpt-4o 多了 calculator 但我们的 evaluator 只要求包含 expected_tools，不要求相等 -> 也 pass
+    # gpt-4o calls an extra calculator; our evaluator only requires expected_tools to be present, not to match exactly -> also passes
     assert models["gpt-4o"]["pass_rate"] == 1.0

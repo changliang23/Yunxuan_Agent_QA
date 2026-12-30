@@ -1,15 +1,15 @@
-"""定时回归调度器（C类，从零实现）。
+"""Scheduled regression scheduler (Category C, built from scratch).
 
-设计：
-- 不引入 APScheduler 依赖，用标准库 threading + sleep 轮询
-- 每个 tenant 可以注册多个 schedule（cron 简化版：每 N 小时/天）
-- 触发时调用回调函数（外部传入），结果写回 DB
-- 支持 webhook 手动触发（绕过 cron）
+Design:
+- No APScheduler dependency; uses stdlib threading + sleep polling
+- Each tenant can register multiple schedules (simplified cron: every N hours/days)
+- On trigger, calls a callback (passed in externally) and writes results back to the DB
+- Supports manual webhook trigger (bypasses cron)
 
-简化 cron 语法：
-- "every:3600" 每 3600 秒
-- "daily:03:00" 每天凌晨 3 点
-- "hourly" 每小时整点
+Simplified cron syntax:
+- "every:3600" every 3600 seconds
+- "daily:03:00" every day at 03:00
+- "hourly" every hour on the hour
 """
 from __future__ import annotations
 
@@ -26,11 +26,11 @@ logger = logging.getLogger(__name__)
 
 @dataclass
 class ScheduleJob:
-    """一个定时回归任务。"""
+    """One scheduled regression job."""
     job_id: str
     tenant_id: int
-    cron_expr: str  # 见上方简化语法
-    suite_slug: str  # 跑哪个 golden suite
+    cron_expr: str  # See simplified syntax above
+    suite_slug: str  # Which golden suite to run
     last_run_at: Optional[datetime] = None
     next_run_at: Optional[datetime] = None
     enabled: bool = True
@@ -38,7 +38,7 @@ class ScheduleJob:
 
 
 class RegressionScheduler:
-    """内存调度器：threading.Timer 驱动。"""
+    """In-memory scheduler driven by a threading thread."""
 
     def __init__(self, tick_interval_seconds: int = 60) -> None:
         self._jobs: dict[str, ScheduleJob] = {}
@@ -49,21 +49,21 @@ class RegressionScheduler:
         self._callback: Optional[Callable[[ScheduleJob], None]] = None
 
     def set_callback(self, fn: Callable[[ScheduleJob], None]) -> None:
-        """注册回归触发回调：fn(job)。"""
+        """Register the regression-trigger callback: fn(job)."""
         self._callback = fn
 
     def add_job(self, job: ScheduleJob) -> None:
         with self._lock:
             job.next_run_at = self._compute_next_run(job.cron_expr, datetime.utcnow())
             self._jobs[job.job_id] = job
-        logger.info(f"[Scheduler] 注册任务 {job.job_id} next={job.next_run_at}")
+        logger.info(f"[Scheduler] registered job {job.job_id} next={job.next_run_at}")
 
     def remove_job(self, job_id: str) -> None:
         with self._lock:
             self._jobs.pop(job_id, None)
 
     def trigger_now(self, job_id: str) -> bool:
-        """Webhook 手动触发（绕过 cron）。"""
+        """Manual webhook trigger (bypasses cron)."""
         with self._lock:
             job = self._jobs.get(job_id)
             if not job:
@@ -74,7 +74,7 @@ class RegressionScheduler:
                 job.last_run_at = datetime.utcnow()
                 job.next_run_at = self._compute_next_run(job.cron_expr, job.last_run_at)
             except Exception as e:
-                logger.exception(f"[Scheduler] 触发任务 {job_id} 失败: {e}")
+                logger.exception(f"[Scheduler] failed to trigger job {job_id}: {e}")
                 return False
         return True
 
@@ -88,7 +88,7 @@ class RegressionScheduler:
         self._running = True
         self._thread = threading.Thread(target=self._loop, daemon=True, name="regression-scheduler")
         self._thread.start()
-        logger.info("[Scheduler] 启动")
+        logger.info("[Scheduler] started")
 
     def stop(self) -> None:
         self._running = False
@@ -105,18 +105,18 @@ class RegressionScheduler:
                         due.append(job)
 
             for job in due:
-                logger.info(f"[Scheduler] 触发定时任务 {job.job_id}")
+                logger.info(f"[Scheduler] triggering scheduled job {job.job_id}")
                 self.trigger_now(job.job_id)
 
             time.sleep(self._tick)
 
     @staticmethod
     def _compute_next_run(cron: str, from_time: datetime) -> datetime:
-        """简化 cron 计算下一次触发时间。"""
+        """Compute the next trigger time for the simplified cron syntax."""
         cron = cron.strip().lower()
 
         if cron == "hourly":
-            # 下一个整点
+            # Next hour on the hour
             return from_time.replace(minute=0, second=0, microsecond=0).replace(
                 hour=from_time.hour + 1
             )
@@ -131,15 +131,15 @@ class RegressionScheduler:
             hh, mm = int(m.group(1)), int(m.group(2))
             candidate = from_time.replace(hour=hh, minute=mm, second=0, microsecond=0)
             if candidate <= from_time:
-                # 明天
+                # Tomorrow
                 candidate = candidate.replace(day=from_time.day + 1)
             return candidate
 
-        # 默认：1 小时后
+        # Default: 1 hour later
         return datetime.fromtimestamp(from_time.timestamp() + 3600)
 
 
-# 模块级单例
+# Module-level singleton
 _scheduler_instance: Optional[RegressionScheduler] = None
 
 

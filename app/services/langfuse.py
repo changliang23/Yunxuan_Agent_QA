@@ -1,11 +1,11 @@
-"""Langfuse connector（从主项目移植 + 扩展 trace 拉取）。
+"""Langfuse connector (ported from the main project + extended with trace pulling).
 
-用途：
-- 客户把 Langfuse public_key/secret_key 填到 tenant 配置里
-- 后端定时或手动调 sync_from_langfuse()，把 Langfuse traces 同步进 QA 库
-- 客户零代码改造，直接用现有 Langfuse 数据做 QA 评测
+Purpose:
+- Customers fill their Langfuse public_key/secret_key into the tenant configuration
+- The backend calls sync_from_langfuse() on a schedule or manually to sync Langfuse traces into the QA DB
+- Zero code changes for customers; they can run QA evaluations directly on their existing Langfuse data
 
-文档: https://langfuse.com/docs/api-reference
+Docs: https://langfuse.com/docs/api-reference
 """
 from __future__ import annotations
 
@@ -21,7 +21,7 @@ _TIMEOUT = 15.0
 
 
 class LangfuseClient:
-    """Langfuse Public API 客户端（租户级凭证）。"""
+    """Langfuse Public API client (tenant-level credentials)."""
 
     def __init__(self, host: str, public_key: str, secret_key: str) -> None:
         self.host = host.rstrip("/")
@@ -46,9 +46,9 @@ class LangfuseClient:
         limit: int = 100,
         user_id: str | None = None,
     ) -> list[dict[str, Any]]:
-        """拉最近 N 天的 traces。
+        """Pull traces from the last N days.
 
-        返回 Langfuse 原始 trace 对象列表。
+        Returns the raw Langfuse trace object list.
         """
         end = datetime.now(timezone.utc)
         start = end - timedelta(days=days)
@@ -66,18 +66,18 @@ class LangfuseClient:
             data = resp.json()
             return data.get("data") or []
         except Exception as e:
-            logger.warning(f"[Langfuse] fetch_traces 失败: {e}")
+            logger.warning(f"[Langfuse] fetch_traces failed: {e}")
             return []
 
     def fetch_observations(self, *, trace_id: str) -> list[dict[str, Any]]:
-        """拉某个 trace 的所有 observations（对应 QA 的 spans）。"""
+        """Pull all observations for a trace (corresponds to QA spans)."""
         try:
             resp = self._client.get("/api/public/observations", params={"traceId": trace_id})
             resp.raise_for_status()
             data = resp.json()
             return data.get("data") or []
         except Exception as e:
-            logger.warning(f"[Langfuse] fetch_observations 失败 trace={trace_id}: {e}")
+            logger.warning(f"[Langfuse] fetch_observations failed trace={trace_id}: {e}")
             return []
 
     def close(self) -> None:
@@ -85,9 +85,9 @@ class LangfuseClient:
 
 
 def map_langfuse_trace(lf_trace: dict[str, Any], lf_observations: list[dict[str, Any]]) -> dict[str, Any]:
-    """把 Langfuse trace + observations 映射成 QA 的 Trace + spans 结构。
+    """Map a Langfuse trace + observations into the QA Trace + spans structure.
 
-    返回 {trace_fields, spans} 字典，可直接喂给 SQLAlchemy 模型。
+    Returns a {trace_fields, spans} dict that can be fed directly into the SQLAlchemy models.
     """
     trace_fields = {
         "external_id": lf_trace.get("id", ""),
@@ -95,7 +95,7 @@ def map_langfuse_trace(lf_trace: dict[str, Any], lf_observations: list[dict[str,
         "user_query": lf_trace.get("input") or lf_trace.get("name") or "",
         "final_answer": lf_trace.get("output"),
         "status": "success" if lf_trace.get("status") == "SUCCESS" else "failure",
-        "model": None,  # 从 observations 里找
+        "model": None,  # Looked up from observations
         "total_tokens": lf_trace.get("totalTokens", 0),
         "total_cost_usd": lf_trace.get("totalCost", 0.0) or 0.0,
         "duration_ms": lf_trace.get("latency") or lf_trace.get("duration"),
@@ -109,7 +109,7 @@ def map_langfuse_trace(lf_trace: dict[str, Any], lf_observations: list[dict[str,
         if obs_type == "SPAN":
             span_type = "thought"
 
-        # 从 generation 里提取 model
+        # Extract model from the generation
         if span_type == "llm" and obs.get("model"):
             trace_fields["model"] = obs["model"]
 

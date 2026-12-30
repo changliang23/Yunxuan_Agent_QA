@@ -207,6 +207,25 @@ MIT. Self-host, fork, ship. We monetize hosted cloud later — the core stays op
 
 ## Changelog
 
+### v2.2.0 — Two-layer gate, risk-weighted pass rate, independent security gate (2026-12-30)
+
+Caught up with the Chinese main repo V2.2. Borrowed the two-layer gate idea from financial evaluation models: **operating metrics block release, observation metrics report-only**. Seven features:
+
+**P0 — gate structure**
+
+- **Observation layer in the gate (`/evaluations/gate/run`)**: response now carries an `observations` block — quality drift (±3σ), daily hallucination/refusal/error rates, 14-day baseline sample size. The observation layer sets `blocks_release=False`: it renders in the report and feeds alerts, but never enters `reasons`. This avoids the Goodhart trap where a probe sample that looks like a golden case gets treated as a release blocker.
+- **Effective intercept rate (reverse metric)**: response adds `intercept_rate` = badcases caught pre-release by the eval net / total badcase signal. High = dense eval net; low = many problems leaked to production before being caught. Reverse metric — reports coverage blind spots, never blocks.
+- **Independent red team gate (`/redteam/scan`, rewritten)**: was a thin stub; now persists scans with its own `threshold` / `pass_rate` / `exit_code`. Even when the quality gate is all green, a successful attack exits 1. Supports dry-run via an inline `findings=[...]` param so the gate logic is testable in CI without a live Humanbound endpoint. Security gate is now separate from the quality gate — they don't mask each other.
+
+**P1 — coverage depth**
+
+- **Badcase auto-clustering (`/badcases/cluster-triage`)**: groups pending badcases by causal mechanism so triage handles a cluster at a time instead of case by case. Persists to `badcase_clusters` table.
+- **Risk-weighted pass rate**: `golden_cases` gains `severity` (critical ×10 / high ×3 / medium ×1 / low ×0.3) + `weight`. pass_rate becomes a weighted average — 9 medium cases all passing + 1 critical failing: plain pass_rate = 90% (averaged away), weighted ≈ 47% (hard fail). The weighted value is frozen into the run manifest snapshot.
+- **Prompt × intent × tool matrix generation (`/synthetic/matrix`)**: Cartesian expansion so every (prompt version × intent × toolset) cell gets at least one case, closing the happy-path-only coverage blind spot.
+- **Multi-turn four-window consistency (`/evaluations/multi-turn/check`)**: splits a multi-turn trace into input / inference / tool / response windows to catch cross-turn context loss — turn 2 forgetting what turn 1's tool call found.
+
+**Tests**: added `test_v22_gate_observability.py` (12 tests). Alembic migration `d4e5f6a7b8c9`. Version bumped to 2.2.0 across pyproject / `__init__` / FastAPI.
+
 ### v2.1.0 — Calibration, CI gate, statistical stability (2026-12-28)
 
 Caught up with the Chinese main repo V2.1. Three P0 and five P1 features:

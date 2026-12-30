@@ -1,7 +1,7 @@
-"""凭证加密工具（从主项目移植）。
+"""Credential encryption utility (ported from the main project).
 
-Fernet 对称加密敏感凭证（LLM key / Langfuse secret / webhook URL）。
-主密钥从 env YUNXUAN_MASTER_KEY 读取，未配置时用开发默认 key 并告警。
+Uses Fernet symmetric encryption for sensitive credentials (LLM key / Langfuse secret / webhook URL).
+The master key is read from the YUNXUAN_MASTER_KEY env var; when unset, a dev default key is used with a warning.
 """
 from __future__ import annotations
 
@@ -24,7 +24,7 @@ def _get_master_key() -> bytes:
     if not raw:
         raw = "yunxuan-dev-master-key-change-in-production"
         logger.warning(
-            "[Crypto] 未设置 YUNXUAN_MASTER_KEY，使用开发默认密钥。生产环境必须配置！"
+            "[Crypto] YUNXUAN_MASTER_KEY not set; using the dev default key. You must configure it in production!"
         )
     digest = hashlib.sha256(raw.encode("utf-8")).digest()
     _master_key = base64.urlsafe_b64encode(digest)
@@ -32,24 +32,24 @@ def _get_master_key() -> bytes:
 
 
 def encrypt(plaintext: str) -> str:
-    """加密明文，返回 url-safe base64 密文。失败返回空串。"""
+    """Encrypt plaintext and return url-safe base64 ciphertext. Returns an empty string on failure."""
     if not plaintext:
         return ""
     try:
         from cryptography.fernet import Fernet
         return Fernet(_get_master_key()).encrypt(plaintext.encode("utf-8")).decode("utf-8")
     except Exception as e:
-        logger.warning(f"[Crypto] 加密失败: {e}")
+        logger.warning(f"[Crypto] encryption failed: {e}")
         return ""
 
 
 def decrypt(ciphertext: str) -> str:
-    """解密密文，失败返回空串。"""
+    """Decrypt ciphertext. Returns an empty string on failure."""
     if not ciphertext:
         return ""
     try:
         from cryptography.fernet import Fernet
         return Fernet(_get_master_key()).decrypt(ciphertext.encode("utf-8")).decode("utf-8")
     except Exception as e:
-        logger.debug(f"[Crypto] 解密失败: {e}")
+        logger.debug(f"[Crypto] decryption failed: {e}")
         return ""

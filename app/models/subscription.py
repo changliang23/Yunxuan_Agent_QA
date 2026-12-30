@@ -1,4 +1,4 @@
-"""订阅模型：租户的付费档位。"""
+"""Subscription model: tenant paid tiers."""
 from datetime import datetime, timezone
 
 from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, String
@@ -44,7 +44,7 @@ PLANS = {
 
 
 class Subscription(Base):
-    """租户订阅状态。"""
+    """Tenant subscription status."""
 
     __tablename__ = "subscriptions"
 
@@ -53,6 +53,6 @@ class Subscription(Base):
     plan: Mapped[str] = mapped_column(String(20), default="free")  # free / starter / pro
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
     current_period_end: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
-    wechat_prepay_id: Mapped[str | None] = mapped_column(String(100), nullable=True)  # 微信支付 prepay_id
+    wechat_prepay_id: Mapped[str | None] = mapped_column(String(100), nullable=True)  # WeChat Pay prepay_id
     created_at: Mapped[datetime] = mapped_column(DateTime, default=_now)
     updated_at: Mapped[datetime] = mapped_column(DateTime, default=_now, onupdate=_now)

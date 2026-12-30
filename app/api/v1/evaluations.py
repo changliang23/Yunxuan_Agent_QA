@@ -13,6 +13,11 @@ from app.models import EvaluationResult, EvaluationRun, GoldenCase, Trace, Tenan
 from app.services.cost import estimate_cost
 from app.services.evaluator import evaluate_trace, evaluate_trace_with_judge
 from app.services.feishu_notify import notify_gate_result as notify_feishu
+from app.services.gate_observability import (
+    build_observations,
+    compute_intercept_rate,
+    weighted_pass_rate,
+)
 from app.services.llm_judge import JUDGE_SYSTEM_PROMPT
 from app.services.slack_notify import notify_gate_result as notify_slack
 from app.services.trajectory import TrajectoryAnalyzer
@@ -21,7 +26,7 @@ from app.services.wecom_notify import notify_gate_result as notify_wecom
 router = APIRouter(prefix="/evaluations", tags=["evaluations"])
 
 
-# ---------- 单条评测（保持兼容） ----------
+# ---------- Single-trace evaluation (kept for compatibility) ----------
 
 class EvaluateTraceIn(BaseModel):
     trace_id: int
@@ -47,7 +52,7 @@ def _find_case_for_trace(db: Session, tenant_id: int, trace: Trace, case_id: int
 
 
 def _estimate_trace_cost(trace: Trace) -> float:
-    """trace 没填 cost_usd 时，用模型价格表估算（按 70% input / 30% output 拆分）。"""
+    """When the trace has no cost_usd, estimate it from the model price table (split 70% input / 30% output)."""
     if trace.total_cost_usd and trace.total_cost_usd > 0:
         return trace.total_cost_usd
     if not trace.model or not trace.total_tokens:
@@ -85,6 +90,9 @@ def _persist_run(db: Session, tenant_id: int, name: str, items: list[dict]) -> E
     passed = sum(1 for i in items if i["result"]["passed"])
     costs = [_estimate_trace_cost(i["trace"]) for i in items]
     lats = [i["trace"].duration_ms or 0 for i in items]
+    manifest = _build_manifest(items)
+    # v2.2 risk weights: weighted pass_rate into the snapshot (does not overwrite raw pass_rate).
+    manifest["weighted_pass_rate"] = weighted_pass_rate(items)
     run = EvaluationRun(
         tenant_id=tenant_id,
         name=name,
@@ -94,7 +102,7 @@ def _persist_run(db: Session, tenant_id: int, name: str, items: list[dict]) -> E
         pass_rate=(passed / total) if total else 0.0,
         avg_cost_usd=(sum(costs) / total) if total else 0.0,
         avg_latency_ms=(sum(lats) / total) if total else 0.0,
-        manifest=_build_manifest(items),
+        manifest=manifest,
     )
     db.add(run)
     db.flush()
@@ -124,11 +132,11 @@ async def evaluate_one(
         .first()
     )
     if not trace:
-        raise HTTPException(404, "trace 不存在")
+        raise HTTPException(404, "trace not found")
 
     case = _find_case_for_trace(db, tenant.id, trace, payload.golden_case_id)
     if not case:
-        raise HTTPException(404, "找不到匹配的 golden case")
+        raise HTTPException(404, "no matching golden case found")
 
     result = await evaluate_trace_with_judge(trace, case)
     run = _persist_run(db, tenant.id, f"single: {case.slug}", [{"trace": trace, "case": case, "result": result}])
@@ -140,12 +148,12 @@ async def evaluate_one(
     }
 
 
-# ---------- 批量评测 ----------
+# ---------- Batch evaluation ----------
 
 class BatchEvaluateIn(BaseModel):
-    trace_ids: list[int] = Field(description="要评测的 trace id 列表")
+    trace_ids: list[int] = Field(description="list of trace ids to evaluate")
     name: str = ""
-    fail_on_unmatched: bool = Field(default=False, description="有 trace 找不到匹配 golden case 时整体算 fail")
+    fail_on_unmatched: bool = Field(default=False, description="when a trace has no matching golden case, treat the whole batch as failed")
 
 
 @router.post("/batch")
@@ -154,7 +162,7 @@ async def evaluate_batch(
     tenant: Tenant = Depends(get_current_tenant),
     db: Session = Depends(get_db),
 ):
-    """批量评测：每条 trace 自动按 user_query 匹配活跃的 golden case。"""
+    """Batch evaluation: each trace is auto-matched to an active golden case by user_query."""
     traces = (
         db.query(Trace)
         .filter(Trace.tenant_id == tenant.id, Trace.id.in_(payload.trace_ids))
@@ -163,7 +171,7 @@ async def evaluate_batch(
     found_ids = {t.id for t in traces}
     missing = [i for i in payload.trace_ids if i not in found_ids]
     if missing:
-        raise HTTPException(404, f"trace 不存在: {missing}")
+        raise HTTPException(404, f"traces not found: {missing}")
 
     items = []
     unmatched = []
@@ -194,12 +202,12 @@ async def evaluate_batch(
     }
 
 
-# ---------- CI/CD 门禁 ----------
+# ---------- CI/CD gate ----------
 
 class GateIn(BaseModel):
     trace_ids: list[int]
-    min_pass_rate: float = Field(default=1.0, ge=0.0, le=1.0, description="最低通过率，低于则 fail")
-    max_avg_cost_usd: float | None = Field(default=None, description="单条平均成本上限")
+    min_pass_rate: float = Field(default=1.0, ge=0.0, le=1.0, description="minimum pass rate; below this the gate fails")
+    max_avg_cost_usd: float | None = Field(default=None, description="upper bound on average cost per trace")
     max_avg_latency_ms: float | None = None
     name: str = ""
 
@@ -217,7 +225,7 @@ async def gate(
         .all()
     )
     if not traces:
-        raise HTTPException(404, "没有找到任何 trace")
+        raise HTTPException(404, "no traces found")
 
     items = []
     failed_cases = []
@@ -263,7 +271,7 @@ async def gate(
     }
 
 
-# ---------- 一键上线门禁（产品门面） ----------
+# ---------- One-call release gate (product front door) ----------
 
 class GateRunIn(BaseModel):
     """One-call gate: auto-pull the most recent N traces and run go/no-go."""
@@ -308,7 +316,7 @@ async def gate_run(
             continue
         result = await evaluate_trace_with_judge(trace, case)
         items.append({"trace": trace, "case": case, "result": result})
-        # 轨迹根因诊断：不管 pass/fail 都跑，给 fail 的附上归因
+        # Trajectory root-cause diagnostics: run regardless of pass/fail; attach attribution to failures
         spans_dicts = [
             {"span_type": s.span_type, "name": s.name, "input": s.input,
              "output": s.output, "latency_ms": s.latency_ms, "error": s.error}
@@ -334,16 +342,28 @@ async def gate_run(
     if not items:
         db.add(run); db.commit(); db.refresh(run)
 
-    # 判定 go/no-go
+    # go/no-go judgment
+    min_pass_rate = payload.min_pass_rate
+    max_cost = payload.max_avg_cost_usd
+    max_latency = payload.max_avg_latency_ms
     reasons = []
-    if run.pass_rate < payload.min_pass_rate:
-        reasons.append(f"通过率 {run.pass_rate:.0%} 低于要求 {payload.min_pass_rate:.0%}")
-    if payload.max_avg_cost_usd is not None and run.avg_cost_usd > payload.max_avg_cost_usd:
-        reasons.append(f"平均成本 ${run.avg_cost_usd:.4f} 超上限")
-    if payload.max_avg_latency_ms is not None and run.avg_latency_ms > payload.max_avg_latency_ms:
-        reasons.append(f"平均延迟 {run.avg_latency_ms:.0f}ms 超上限")
+    if run.pass_rate < min_pass_rate:
+        reasons.append(f"pass_rate {run.pass_rate:.0%} below required {min_pass_rate:.0%}")
+    # v2.2 weighted gate: weighted pass_rate (critical x10) below threshold also fails,
+    # so "many medium passing but one P0 broken" cannot be averaged away.
+    wpr = weighted_pass_rate(items) if items else 0.0
+    if items and wpr < min_pass_rate:
+        reasons.append(f"weighted_pass_rate {wpr:.0%} below required {min_pass_rate:.0%} (P0 failure not masked by averaging)")
+    if max_cost is not None and run.avg_cost_usd > max_cost:
+        reasons.append(f"avg_cost ${run.avg_cost_usd:.4f} over limit")
+    if max_latency is not None and run.avg_latency_ms > max_latency:
+        reasons.append(f"avg_latency {run.avg_latency_ms:.0f}ms over limit")
     if not items:
-        reasons.append("没有可评测的 trace（golden case 没匹配上）")
+        reasons.append("no evaluable traces (golden case not matched)")
+
+    # observation layer (P0-1) + effective intercept rate (P0-2): report-only, never in reasons.
+    observations = build_observations(db, tenant.id)
+    intercept = compute_intercept_rate(db, tenant.id)
 
     go = not reasons
     payload = {
@@ -357,15 +377,19 @@ async def gate_run(
             "passed": run.passed,
             "failed": run.failed,
             "pass_rate": run.pass_rate,
+            "weighted_pass_rate": wpr,
             "avg_cost_usd": run.avg_cost_usd,
             "avg_latency_ms": run.avg_latency_ms,
         },
+        "gate_layer": "operating",
+        "observations": observations,
+        "intercept_rate": intercept,
         "reasons": reasons,
         "failures": failures,
         "unmatched": unmatched[:20],
     }
 
-    # 门禁 fail 自动推飞书/企微/Slack（go 不打扰）。推送失败不影响门禁返回。
+    # On gate failure, auto-push to Feishu / WeCom / Slack (no notification on go). Push failures do not affect the gate response.
     if not go:
         await notify_feishu(payload)
         await notify_wecom(payload)
@@ -374,7 +398,39 @@ async def gate_run(
     return payload
 
 
-# ---------- Run 历史列表 / 详情 ----------
+# ---------- Multi-turn four-window consistency (P1-4) ----------
+
+@router.post("/multi-turn/check")
+def multi_turn_check(
+    trace_id: int,
+    tenant: Tenant = Depends(get_current_tenant),
+    db: Session = Depends(get_db),
+):
+    """Run the four-window consistency check (input/inference/tool/response) on a multi-turn trace.
+
+    Multi-turn agents usually fail on cross-turn context loss; this examines each window.
+    Does not block the main gate -- attached to the trace as an observation signal.
+    """
+    from app.services.multi_turn import four_window_consistency
+
+    trace = (
+        db.query(Trace)
+        .filter(Trace.id == trace_id, Trace.tenant_id == tenant.id)
+        .first()
+    )
+    if not trace:
+        raise HTTPException(404, "trace not found")
+
+    spans_dicts = [
+        {"span_type": s.span_type, "name": s.name, "input": s.input,
+         "output": s.output, "error": s.error, "metadata": getattr(s, "metadata", None)}
+        for s in trace.spans
+    ]
+    report = four_window_consistency(spans_dicts, final_answer=trace.final_answer)
+    return {"trace_id": trace_id, **report}
+
+
+# ---------- Run history list / detail ----------
 
 @router.get("/runs")
 def list_runs(
@@ -417,7 +473,7 @@ def get_run(
         .first()
     )
     if not run:
-        raise HTTPException(404, "run 不存在")
+        raise HTTPException(404, "run not found")
     results = (
         db.query(EvaluationResult)
         .filter(EvaluationResult.run_id == run.id)
@@ -447,15 +503,15 @@ def get_run(
     }
 
 
-# ---------- 多模型对比 ----------
+# ---------- Multi-model comparison ----------
 
 @router.get("/compare")
 def compare_models(
-    run_id: int | None = Query(default=None, description="指定一次 run 内的多模型对比；不传则跨 run 按 trace.model 聚合"),
+    run_id: int | None = Query(default=None, description="restrict to a single run for multi-model comparison; omit to aggregate across runs by trace.model"),
     tenant: Tenant = Depends(get_current_tenant),
     db: Session = Depends(get_db),
 ):
-    """按 trace.model 分组对比通过率/成本/延迟。"""
+    """Compare pass rate / cost / latency grouped by trace.model."""
     q = (
         db.query(
             Trace.model,
@@ -471,7 +527,7 @@ def compare_models(
 
     rows = q.all()
 
-    # 通过率：在 EvaluationResult 里按 model 统计
+    # Pass rate: aggregate over EvaluationResult grouped by model
     pass_q = (
         db.query(
             Trace.model,

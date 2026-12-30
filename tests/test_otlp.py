@@ -1,4 +1,4 @@
-"""OTLP receiver 单元测试。"""
+"""OTLP receiver unit tests."""
 from __future__ import annotations
 
 from app.services.otlp import parse_otlp_json
@@ -50,14 +50,14 @@ def test_empty_payload():
 
 def test_single_trace_basic():
     payload = _make_payload([
-        _make_span("query", attributes=[{"key": "query", "value": {"stringValue": "北京天气"}}]),
+        _make_span("query", attributes=[{"key": "query", "value": {"stringValue": "Beijing weather"}}]),
         _make_span("search", start_ns=1_500_000_000, end_ns=2_000_000_000),
     ])
     traces = parse_otlp_json(payload)
     assert len(traces) == 1
     t = traces[0]
     assert t["trace_fields"]["external_id"] == "abc123"
-    assert t["trace_fields"]["user_query"] == "北京天气"
+    assert t["trace_fields"]["user_query"] == "Beijing weather"
     assert t["trace_fields"]["status"] == "success"
     assert t["trace_fields"]["service_name"] == "weather-bot"
     assert len(t["spans"]) == 2

@@ -1,4 +1,4 @@
-"""运行时质量监控测试。"""
+"""Runtime quality monitoring tests."""
 from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
@@ -72,6 +72,7 @@ def test_quality_score_with_tool_error():
     _make_trace(tid, has_error_span=True, idx=idx)
     db = SessionLocal()
     t = db.query(Trace).filter(Trace.external_id == f"mon-test-{idx}-0-success-True").first()
+    # 1.0 - 0.3 (tool error, capped) = 0.7
     # 1.0 - 0.3 (tool error, capped) = 0.7
     assert t.quality_score == 0.7
     db.close()

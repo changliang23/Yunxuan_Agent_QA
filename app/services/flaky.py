@@ -1,11 +1,11 @@
-"""Flaky case 检测 & 隔离（从主项目移植）。
+"""Flaky case detection & quarantine (ported from the main project).
 
-Verdict taxonomy（互斥，优先级从高到低）：
-- STABLE: pass_rate >= 0.95 且 flips <= 1
-- FLAKY: pass_rate in [0.5, 0.95) 且 flips >= 2（经典 flaky，环境/时序问题）
-- FLAKY_WHEN_LOADED: pass_rate >= 0.8 但 duration max/min > 3x（负载敏感）
-- CONSISTENTLY_FAILING: pass_rate < 0.2（真 bug，不要隔离）
-- INSUFFICIENT_DATA: < 5 次运行，数据不足
+Verdict taxonomy (mutually exclusive, priority from high to low):
+- STABLE: pass_rate >= 0.95 and flips <= 1
+- FLAKY: pass_rate in [0.5, 0.95) and flips >= 2 (classic flake, environment/timing issue)
+- FLAKY_WHEN_LOADED: pass_rate >= 0.8 but duration max/min > 3x (load-sensitive)
+- CONSISTENTLY_FAILING: pass_rate < 0.2 (real bug, do not quarantine)
+- INSUFFICIENT_DATA: < 5 runs, not enough data
 """
 from __future__ import annotations
 
@@ -53,7 +53,7 @@ class FlakyVerdictResult(BaseModel):
     reason: str = ""
 
 
-# 2026 业界阈值
+# 2026 industry-standard thresholds
 MIN_RUNS_FOR_CLASSIFICATION = 5
 STABLE_PASS_RATE = 0.95
 STABLE_MAX_FLIPS = 1
@@ -65,7 +65,7 @@ CONSISTENT_FAILING_PASS_RATE = 0.2
 
 
 class FlakyDetector:
-    """无状态检测器：纯函数，输入历史，输出 verdict。"""
+    """Stateless detector: pure function, takes history, returns a verdict."""
 
     def detect(self, inp: FlakyDetectionInput | dict[str, Any]) -> FlakyVerdictResult:
         if isinstance(inp, dict):
@@ -196,7 +196,7 @@ def detect_flaky_across_cases(
     executions_by_case: dict[str, list[dict[str, Any]]],
     detector: FlakyDetector | None = None,
 ) -> list[FlakyVerdictResult]:
-    """批量跑：{case_id: [sample, ...]} -> [verdict, ...]。"""
+    """Batch run: {case_id: [sample, ...]} -> [verdict, ...]."""
     det = detector or FlakyDetector()
     results = []
     for case_id, samples in executions_by_case.items():
@@ -212,7 +212,7 @@ def detect_flaky_across_cases(
 
 
 class FlakyQuarantine:
-    """隔离名单：进程内存储，重启清空。后续可换 DB 表。"""
+    """Quarantine list: in-memory storage, cleared on restart. Can be replaced with a DB table later."""
 
     def __init__(self) -> None:
         self._store: dict[str, str] = {}

@@ -9,11 +9,11 @@ def get_current_tenant(
     authorization: str = Header(...),
     db: Session = Depends(get_db),
 ) -> Tenant:
-    """从 Authorization: Bearer <key> 解析 API Key，返回 tenant。"""
+    """Parse the API key from Authorization: Bearer <key> and return the tenant."""
     if not authorization.startswith("Bearer "):
-        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "需要 Bearer token")
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Bearer token required")
     key = authorization.removeprefix("Bearer ").strip()
     api_key = db.query(APIKey).filter(APIKey.key == key, APIKey.revoked_at.is_(None)).first()
     if not api_key:
-        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "API Key 无效或已吊销")
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Invalid or revoked API key")
     return api_key.tenant

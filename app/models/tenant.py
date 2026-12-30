@@ -12,7 +12,7 @@ def _now() -> datetime:
 
 
 class Tenant(Base):
-    """客户租户。一个企业 = 一个 tenant。"""
+    """A customer tenant. One enterprise = one tenant."""
 
     __tablename__ = "tenants"
 
@@ -24,7 +24,7 @@ class Tenant(Base):
 
 
 class APIKey(Base):
-    """客户接入 trace 用的 API Key。"""
+    """API key used by customers to ingest traces."""
 
     __tablename__ = "api_keys"
 

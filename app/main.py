@@ -28,7 +28,7 @@ from app.config import settings
 from app.database import Base, engine
 from app.services.scheduler import get_scheduler
 
-# 建表（MVP 阶段，后续换 alembic）
+# Create tables (MVP phase; will be replaced by alembic later)
 Base.metadata.create_all(bind=engine)
 
 app = FastAPI(
@@ -42,7 +42,7 @@ app = FastAPI(
         "- Trajectory root-cause analysis\n"
         "- CI/CD gate via exit_code\n"
     ),
-    version="2.1.0",
+    version="2.2.0",
     docs_url="/docs",
     openapi_url="/openapi.json",
 )
@@ -66,13 +66,13 @@ app.include_router(prompts.router, prefix=settings.api_prefix)
 app.include_router(production.router, prefix=settings.api_prefix)
 app.include_router(redteam.router, prefix=settings.api_prefix)
 
-# 静态前端
+# Static frontend
 STATIC_DIR = Path(__file__).resolve().parent.parent / "static"
 
 
 @app.on_event("startup")
 def _start_scheduler():
-    """启动时拉起调度器后台线程。"""
+    """Start the scheduler background thread on app startup."""
     get_scheduler().start()
 
 

@@ -81,18 +81,18 @@ class SyntheticResult:
 
 
 def _split_difficulty(req: SyntheticRequest) -> tuple[int, int, int]:
-    """把总数拆成 easy/medium/hard 三个数。"""
+    """Split the total into easy/medium/hard counts."""
     easy = max(1, round(req.count * req.easy_ratio))
     medium = max(1, round(req.count * req.medium_ratio))
     hard = max(1, round(req.count * req.hard_ratio))
-    # 调整使总数 = req.count
+    # Adjust so the total equals req.count
     diff = req.count - (easy + medium + hard)
-    medium += diff  # 把余数塞 medium
+    medium += diff  # Push the remainder into medium
     return easy, medium, hard
 
 
 def _validate_case(case: dict[str, Any]) -> tuple[bool, str]:
-    """校验单个 case 的 schema。"""
+    """Validate a single case's schema."""
     required = ["case_id", "user_query", "description"]
     for k in required:
         if not case.get(k):
@@ -111,7 +111,7 @@ def _validate_case(case: dict[str, Any]) -> tuple[bool, str]:
 
 
 async def generate_cases(req: SyntheticRequest) -> SyntheticResult:
-    """调 LLM 生成 golden cases。"""
+    """Call the LLM to generate golden cases."""
     easy, medium, hard = _split_difficulty(req)
 
     prompt = SYNTHETIC_PROMPT.format(
@@ -145,7 +145,7 @@ async def generate_cases(req: SyntheticRequest) -> SyntheticResult:
         result.errors.append(f"LLM call failed: {e}")
         return result
 
-    # 解析 JSON
+    # Parse JSON
     cases = _extract_json_array(content)
     result.generated = len(cases)
 
@@ -162,12 +162,12 @@ async def generate_cases(req: SyntheticRequest) -> SyntheticResult:
 
 
 def _extract_json_array(text: str) -> list[dict]:
-    """从 LLM 输出提取 JSON 数组（容忍 markdown fence / 前后缀文字）。"""
-    # 去掉 markdown fence
+    """Extract a JSON array from LLM output (tolerant of markdown fences / surrounding prose)."""
+    # Strip markdown fences
     text = re.sub(r"```(?:json)?\s*", "", text)
     text = text.replace("```", "")
 
-    # 找第一个 [ 到最后一个 ]
+    # Find the first [ to the last ]
     start = text.find("[")
     end = text.rfind("]")
     if start == -1 or end == -1 or end <= start:
@@ -179,3 +179,55 @@ def _extract_json_array(text: str) -> list[dict]:
     except json.JSONDecodeError as e:
         logger.warning(f"[Synthetic] JSON parse failed: {e}")
         return []
+
+
+# ---------- P1-3: prompt x intent x tool matrix generation ----------
+
+# intent -> expected tool set map (MVP built-in; overridable by request)
+DEFAULT_INTENT_TOOLS: dict[str, list[str]] = {
+    "weather": ["search"],
+    "order_status": ["order_api"],
+    "refund": ["order_api", "calculator"],
+    "general_qa": ["search"],
+}
+
+
+@dataclass
+class MatrixRequest:
+    """Matrix generation request: prompt template x intent x tool set Cartesian expansion."""
+    intents: list[str] = field(default_factory=list)
+    tools_by_intent: dict[str, list[str]] | None = None
+    prompt_names: list[str] = field(default_factory=list)  # from PromptVersion.name
+    variants_per_cell: int = 1  # query variants per cell (MVP=1, avoid combinatorial blowup)
+
+
+def build_matrix_skeleton(req: MatrixRequest) -> list[dict[str, Any]]:
+    """Produce case skeletons for the prompt x intent x tool matrix (no LLM call).
+
+    Matrix idea (LSEG assessment model): each (prompt version x intent x tool set)
+    cross cell gets at least one case, preventing the coverage blind spot of only
+    testing happy-path intents. Returns skeletons; caller can feed an LLM to enrich user_query.
+    """
+    tools_map = req.tools_by_intent or DEFAULT_INTENT_TOOLS
+    prompts = req.prompt_names or ["default"]
+    cases: list[dict[str, Any]] = []
+    for intent in req.intents:
+        expected_tools = tools_map.get(intent, ["search"])
+        for prompt_name in prompts:
+            for _ in range(max(1, req.variants_per_cell)):
+                cases.append({
+                    "case_id": f"matrix_{intent}_{prompt_name}",
+                    "intent": intent,
+                    "prompt_name": prompt_name,
+                    "description": f"matrix cell: prompt={prompt_name} x intent={intent} x tools={expected_tools}",
+                    "user_query": f"[{intent}] demonstrate a typical question for this intent",  # placeholder, LLM-overridable
+                    "category": "matrix",
+                    "difficulty": "medium",
+                    "expected_tools": expected_tools,
+                    "expected_final_answer_contains": [],
+                    "expected_judge_criteria": [
+                        {"name": f"{intent} intent achieved", "description": f"answer must correctly complete the {intent} intent"}
+                    ],
+                    "tags": ["matrix", intent],
+                })
+    return cases

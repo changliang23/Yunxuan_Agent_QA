@@ -16,7 +16,7 @@ class SpanIn(BaseModel):
 
 
 class TraceIn(BaseModel):
-    external_id: str = Field(description="客户侧的 trace id，用于去重")
+    external_id: str = Field(description="Trace id on the customer side; used for deduplication")
     session_id: str | None = None
     user_query: str
     final_answer: str | None = None

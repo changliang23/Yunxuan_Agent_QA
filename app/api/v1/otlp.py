@@ -1,4 +1,4 @@
-"""OTLP/HTTP receiver endpoint（OpenTelemetry 原生接入）。"""
+"""OTLP/HTTP receiver endpoint (native OpenTelemetry ingestion)."""
 from __future__ import annotations
 
 import logging
@@ -15,9 +15,9 @@ router = APIRouter(prefix="/otlp/v1", tags=["otlp"])
 
 @router.post("/traces")
 async def receive_traces(request: Request):
-    """接收 OTLP/HTTP JSON 格式 traces。
+    """Receive traces in OTLP/HTTP JSON format.
 
-    OTEL exporter 配置示例：
+    Example OTEL exporter configuration:
     ```yaml
     exporters:
       otlphttp:
@@ -37,7 +37,7 @@ async def receive_traces(request: Request):
     get_audit_logger().log(
         "otlp_received",
         tenant_id=tenant_id,
-        description=f"OTLP 接收 {len(traces)} 条 trace",
+        description=f"OTLP received {len(traces)} traces",
         details={"count": len(traces)},
     )
 

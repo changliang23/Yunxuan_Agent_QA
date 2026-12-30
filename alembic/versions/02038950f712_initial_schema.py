@@ -1,6 +1,6 @@
-"""baseline：现有 DB 已通过 create_all 建好全部表，此迁移仅作版本基线。
+"""Baseline: the DB already has all tables created via create_all; this migration is only a version baseline.
 
-以后 schema 变更用 `alembic revision --autogenerate -m "xxx"` 生成增量。
+Future schema changes: use `alembic revision --autogenerate -m "xxx"` to generate increments.
 
 Revision ID: 02038950f712
 Revises:
@@ -18,7 +18,7 @@ depends_on: Union[str, Sequence[str], None] = None
 
 
 def upgrade() -> None:
-    # 基线：不做任何 DDL（表已由 Base.metadata.create_all 建好）
+    # Baseline: no DDL (tables already created by Base.metadata.create_all)
     pass
 
 

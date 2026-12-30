@@ -1,4 +1,4 @@
-"""运行时质量监控 API。"""
+"""Runtime quality monitoring API."""
 from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
@@ -18,7 +18,7 @@ def daily_quality(
     tenant: Tenant = Depends(get_current_tenant),
     db: Session = Depends(get_db),
 ):
-    """按天聚合的质量趋势：quality_score / error_rate / latency / cost。"""
+    """Daily-aggregated quality trends: quality_score / error_rate / latency / cost."""
     return aggregate_daily(db, tenant.id, days=days)
 
 

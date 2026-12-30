@@ -1,6 +1,6 @@
-"""pytest 配置：强制测试用独立 DB，不污染开发数据。
+"""pytest configuration: force tests to use a separate DB so they do not pollute dev data.
 
-必须在 import app 之前设置 DATABASE_URL 环境变量。
+The DATABASE_URL env var must be set before importing app.
 """
 import os
 

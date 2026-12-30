@@ -11,7 +11,7 @@ def _now() -> datetime:
 
 
 class EvaluationRun(Base):
-    """一次评测（跑一批 golden case 或评一条 trace）。"""
+    """One evaluation run (either a batch of golden cases or a single trace)."""
 
     __tablename__ = "evaluation_runs"
 
@@ -33,7 +33,7 @@ class EvaluationRun(Base):
 
 
 class EvaluationResult(Base):
-    """单条 golden case 的评测结果。"""
+    """Evaluation result for a single golden case."""
 
     __tablename__ = "evaluation_results"
 

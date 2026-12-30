@@ -1,4 +1,4 @@
-"""行业模板 API：列出、预览、一键导入到 tenant golden_cases。"""
+"""Industry template API: list, preview, and one-click import into a tenant's golden_cases."""
 from __future__ import annotations
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -47,7 +47,7 @@ def api_get_multiturn(suite_id: str):
 
 class ImportRequest(BaseModel):
     industry_id: str
-    prefix: str | None = None  # slug 前缀，避免冲突，如 "weather"
+    prefix: str | None = None  # Slug prefix to avoid collisions, e.g. "weather"
 
 
 @router.post("/import")
@@ -56,7 +56,7 @@ def api_import_industry(
     tenant: Tenant = Depends(get_current_tenant),
     db: Session = Depends(get_db),
 ):
-    """把某个行业的模板 case 一键导入当前 tenant 的 golden_cases。"""
+    """One-click import of an industry's template cases into the current tenant's golden_cases."""
     try:
         cases = get_industry_cases(req.industry_id)
     except KeyError:
@@ -66,7 +66,7 @@ def api_import_industry(
     skipped = []
     for c in cases:
         slug = c["case_id"] if not req.prefix else f"{req.prefix}_{c['case_id']}"
-        # 幂等：同 tenant + 同 slug 已存在则跳过
+        # Idempotent: skip when the same tenant + slug already exists
         existing = (
             db.query(GoldenCase)
             .filter(
@@ -99,7 +99,7 @@ def api_import_industry(
     get_audit_logger().log(
         "template_imported",
         tenant_id=tenant.id,
-        description=f"导入行业模板 {req.industry_id}: {len(imported)} 条",
+        description=f"Imported industry template {req.industry_id}: {len(imported)} cases",
         details={"industry": req.industry_id, "imported": imported, "skipped": skipped},
     )
     return {"imported": imported, "skipped": skipped, "count": len(imported)}

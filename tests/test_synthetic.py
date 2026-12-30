@@ -1,4 +1,4 @@
-"""合成数据生成测试（不真正调 LLM，mock httpx）。"""
+"""Synthetic data generation tests (does not actually call the LLM; mocks httpx)."""
 from __future__ import annotations
 
 import json
@@ -56,8 +56,8 @@ def test_extract_json_array_garbage():
 def test_validate_case_ok():
     case = {
         "case_id": "test_case",
-        "user_query": "北京天气怎么样？",
-        "description": "基础查询",
+        "user_query": "How is the weather in Beijing?",
+        "description": "Basic lookup",
         "difficulty": "easy",
         "expected_tools": ["weather"],
     }
@@ -84,13 +84,13 @@ def test_validate_case_bad_difficulty():
 
 
 def test_generate_cases_with_mock():
-    """端到端 mock LLM。"""
+    """End-to-end mock of the LLM."""
     import asyncio
 
     fake_cases = [
-        {"case_id": "case_1", "user_query": "北京天气", "description": "测天气", "difficulty": "easy"},
-        {"case_id": "case_2", "user_query": "上海穿衣", "description": "测穿衣", "difficulty": "medium"},
-        {"case_id": "broken", "user_query": "", "description": "缺 query"},  # 会被拒
+        {"case_id": "case_1", "user_query": "Beijing weather", "description": "weather test", "difficulty": "easy"},
+        {"case_id": "case_2", "user_query": "Shanghai outfit", "description": "outfit test", "difficulty": "medium"},
+        {"case_id": "broken", "user_query": "", "description": "missing query"},  # Rejected
     ]
 
     fake_resp = MagicMock()
@@ -106,7 +106,7 @@ def test_generate_cases_with_mock():
         mock_client.__aexit__ = AsyncMock(return_value=None)
         mock_client_cls.return_value = mock_client
 
-        result = asyncio.run(generate_cases(SyntheticRequest(domain_description="天气助手", count=3)))
+        result = asyncio.run(generate_cases(SyntheticRequest(domain_description="weather assistant", count=3)))
 
     assert result.generated == 3
     assert result.accepted == 2
@@ -115,7 +115,7 @@ def test_generate_cases_with_mock():
 
 
 def test_generate_cases_llm_failure():
-    """LLM 调用失败时返回空结果但不抛异常。"""
+    """When the LLM call fails, return an empty result without raising."""
     with patch("app.services.synthetic.httpx.AsyncClient") as mock_client_cls:
         mock_client = AsyncMock()
         mock_client.post = AsyncMock(side_effect=RuntimeError("connection refused"))

@@ -1,13 +1,13 @@
-"""Pass^k 可靠性评测指标（从主项目移植，零依赖纯函数）。
+"""Pass^k reliability metric (ported from the main project, zero-dependency pure function).
 
-背景：
-  - pass@1 是营销数字，pass^k（同一任务重复跑 k 次全过率）才反映长时程 agent 真实可靠性。
+Background:
+  - pass@1 is a vanity number; pass^k (the rate at which the same task passes all k repeats) reflects the true reliability of long-horizon agents.
 
-定义：
-  - pass@1: 单次通过率
-  - pass^k: 同一 case 跑 k 次，k 次全过的概率
-  - reliability_score: pass^k / pass@1，< 0.5 说明 flaky
-  - flaky_rate: pass@1 > 0 但 pass^k == 0 的 case 占比
+Definitions:
+  - pass@1: single-run pass rate
+  - pass^k: probability that the same case passes all k runs
+  - reliability_score: pass^k / pass@1; < 0.5 means flaky
+  - flaky_rate: fraction of cases where pass@1 > 0 but pass^k == 0
 """
 from __future__ import annotations
 
@@ -17,7 +17,7 @@ from typing import Iterable, Sequence
 
 @dataclass(frozen=True)
 class CaseRunHistory:
-    """单个 case 的 k 次重复运行结果。"""
+    """The k repeated run results for a single case."""
     case_id: str
     successes: list[bool]
 
@@ -33,7 +33,7 @@ class CaseRunHistory:
 
     @property
     def pass_power_k(self) -> float:
-        """k 次全过率（严格全过，不是 pass@k 的组合概率）。"""
+        """All-k pass rate (strict all-pass, not the combinatorial pass@k probability)."""
         if not self.successes:
             return 0.0
         return 1.0 if all(self.successes) else 0.0
@@ -59,7 +59,7 @@ def reliability_score(history: Sequence[bool]) -> float:
 
 
 def is_flaky(history: Sequence[bool], *, min_pass_at_1: float = 0.5) -> bool:
-    """pass@1 >= min 但 pass^k == 0 → flaky。"""
+    """pass@1 >= min but pass^k == 0 -> flaky."""
     p1 = pass_at_1(history)
     if p1 < min_pass_at_1:
         return False

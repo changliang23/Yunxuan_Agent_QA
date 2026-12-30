@@ -4,20 +4,20 @@ from sqlalchemy import engine_from_config, pool
 
 from alembic import context
 
-# 用项目的 settings 和 metadata，不再手写 url
+# Use project settings and metadata instead of hand-writing the URL
 import sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from app.config import settings
 from app.database import Base
-from app import models  # noqa: F401  确保所有模型导入并注册到 Base.metadata
+from app import models  # noqa: F401  ensure all models are imported and registered on Base.metadata
 
 config = context.config
 if config.config_file_name is not None:
     fileConfig(config.config_file_name)
 
-# 从项目 settings 读 DB url
+# Read DB url from project settings
 config.set_main_option("sqlalchemy.url", settings.database_url)
 
 target_metadata = Base.metadata

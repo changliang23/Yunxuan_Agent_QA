@@ -1,4 +1,4 @@
-"""Scheduler + Webhook 单元测试。"""
+"""Scheduler + webhook unit tests."""
 from __future__ import annotations
 
 from datetime import datetime, timedelta
@@ -51,7 +51,7 @@ def test_callback_exception_does_not_crash():
     s.set_callback(bad_cb)
     s.add_job(ScheduleJob(job_id="broken", tenant_id=1, cron_expr="hourly", suite_slug="s"))
     ok = s.trigger_now("broken")
-    assert ok is False  # 异常被吞掉，返回 False
+    assert ok is False  # Exception is swallowed, returns False
 
 
 def test_compute_next_run_hourly():
@@ -79,7 +79,7 @@ def test_compute_next_run_daily_past_rolls_to_tomorrow():
     s = RegressionScheduler()
     now = datetime(2026, 12, 17, 10, 0)
     nxt = s._compute_next_run("daily:03:00", now)
-    # 今天 3 点已过，应该是明天 3 点
+    # 03:00 today has already passed; it should roll to 03:00 tomorrow
     assert nxt == datetime(2026, 12, 18, 3, 0)
 
 
@@ -88,14 +88,14 @@ def test_due_job_gets_triggered_by_loop():
     called = []
     s.set_callback(lambda job: called.append(job.job_id))
 
-    # 先 add（会自动计算 next_run_at），然后手动改成已过期
+    # First add (which auto-computes next_run_at), then manually backdate it to the past
     s.add_job(ScheduleJob(job_id="due", tenant_id=1, cron_expr="every:60", suite_slug="s"))
     job = [j for j in s.list_jobs() if j.job_id == "due"][0]
     job.next_run_at = datetime.utcnow() - timedelta(seconds=5)
 
     s.start()
     import time as _t
-    _t.sleep(2.5)  # 等至少一个 tick（1s）
+    _t.sleep(2.5)  # Wait at least one tick (1s)
     s.stop()
 
     assert "due" in called

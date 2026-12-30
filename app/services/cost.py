@@ -1,11 +1,11 @@
-"""LLM 成本估算（从主项目 cost_guard.py 移植价格表部分）。
+"""LLM cost estimation (price-table portion ported from the main project's cost_guard.py).
 
-用途：
-- trace 上报时如果没带 cost_usd，用模型价格表估算
-- gate 端点用 avg_cost_usd 做阈值判定
-- 报表展示每条 trace 的真实成本
+Purpose:
+- When a trace is reported without cost_usd, estimate it from the model price table
+- The gate endpoint uses avg_cost_usd for threshold checks
+- Reports show the real cost of each trace
 
-价格表是 2026 公开定价快照，未知模型按 gpt-4o-mini 保守兜底。
+The price table is a 2026 public pricing snapshot; unknown models fall back conservatively to gpt-4o-mini.
 """
 from __future__ import annotations
 
@@ -15,7 +15,7 @@ from typing import Optional
 
 @dataclass(frozen=True)
 class ModelPrice:
-    """单模型单价（每百万 tokens，单位：美元）。"""
+    """Per-model unit price (per million tokens, in USD)."""
     input_per_million: float
     output_per_million: float
     display_name: str = ""
@@ -27,26 +27,26 @@ class ModelPrice:
         )
 
 
-# 模型价格表（2026 公开定价快照）
+# Model price table (2026 public pricing snapshot)
 PRICE_TABLE: dict[str, ModelPrice] = {
-    # 便宜档（小模型）
+    # Budget tier (small models)
     "gpt-4o-mini": ModelPrice(0.15, 0.60, "GPT-4o mini"),
     "doubao-1.5-lite-32k": ModelPrice(0.04, 0.12, "Doubao 1.5 Lite"),
     "doubao-seed-1.6-flash": ModelPrice(0.04, 0.12, "Doubao Seed Flash"),
     "claude-haiku-4-5": ModelPrice(0.80, 4.00, "Claude Haiku 4.5"),
-    # 中等档
+    # Mid tier
     "gpt-4o": ModelPrice(2.50, 10.00, "GPT-4o"),
     "doubao-1.5-pro-32k": ModelPrice(0.70, 1.80, "Doubao 1.5 Pro"),
     "doubao-seed-1.6": ModelPrice(0.70, 1.80, "Doubao Seed 1.6"),
     "claude-sonnet-5": ModelPrice(3.00, 15.00, "Claude Sonnet 5"),
-    # 高档（大模型）
+    # Premium tier (large models)
     "claude-opus-5": ModelPrice(15.00, 75.00, "Claude Opus 5"),
     "gpt-4.1": ModelPrice(8.00, 32.00, "GPT-4.1"),
 }
 
 
 def get_price(model_name: str) -> Optional[ModelPrice]:
-    """查模型单价。双向子串匹配，选最长匹配。"""
+    """Look up a model's unit price. Bidirectional substring match, longest match wins."""
     if not model_name:
         return None
     if model_name in PRICE_TABLE:
@@ -64,7 +64,7 @@ def get_price(model_name: str) -> Optional[ModelPrice]:
 
 
 def estimate_cost(model_name: str, prompt_tokens: int, completion_tokens: int) -> float:
-    """估算一次 LLM 调用成本（美元）。未知模型按 gpt-4o-mini 兜底。"""
+    """Estimate the cost (in USD) of one LLM call. Unknown models fall back to gpt-4o-mini."""
     price = get_price(model_name)
     if price is None:
         price = PRICE_TABLE["gpt-4o-mini"]

@@ -1,7 +1,7 @@
-"""创建一个测试 tenant 和 API key。
+"""Create a test tenant and API key.
 
-用法：
-    python -m scripts.seed "我的公司"
+Usage:
+    python -m scripts.seed "My Company"
 """
 import sys
 from app.database import SessionLocal, Base, engine

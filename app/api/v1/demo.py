@@ -1,7 +1,8 @@
-"""Demo 模式：免注册、免 API key，一键看产品效果。
+"""Demo mode: no signup, no API key, one-click product preview.
 
-用预置的 18 个 ai_engineering 场景数据，跑一遍门禁出 go/no-go 报告。
-这是获客入口——公众号/B站文章末尾挂这个链接。
+Runs the gate over 18 preloaded ai_engineering scenarios and produces a
+go/no-go report. This is the acquisition entry point -- link to it at the end
+of blog posts / videos.
 """
 from fastapi import APIRouter, HTTPException
 
@@ -14,12 +15,12 @@ router = APIRouter(prefix="/demo", tags=["demo"])
 
 @router.get("/scenarios")
 def demo_scenarios():
-    """列出 demo 场景。"""
+    """List demo scenarios."""
     db = SessionLocal()
     try:
         tenant = db.query(Tenant).filter(Tenant.name == "Yunxuan_ai_engineering").first()
         if not tenant:
-            raise HTTPException(404, "demo 数据未灌入，请先运行 python -m scripts.import_ai_engineering_scenarios")
+            raise HTTPException(404, "demo data not loaded; run python -m scripts.import_ai_engineering_scenarios first")
 
         cases = (
             db.query(GoldenCase)
@@ -41,12 +42,12 @@ def demo_scenarios():
 
 @router.post("/gate")
 async def demo_gate():
-    """demo 一键门禁：跑预置 18 场景，出 go/no-go。"""
+    """Demo one-click gate: runs the 18 preloaded scenarios and returns go/no-go."""
     db = SessionLocal()
     try:
         tenant = db.query(Tenant).filter(Tenant.name == "Yunxuan_ai_engineering").first()
         if not tenant:
-            raise HTTPException(404, "demo 数据未灌入")
+            raise HTTPException(404, "demo data not loaded")
 
         traces = (
             db.query(Trace)
@@ -56,7 +57,7 @@ async def demo_gate():
             .all()
         )
         if not traces:
-            raise HTTPException(404, "demo trace 数据为空")
+            raise HTTPException(404, "demo traces are empty")
 
         items = []
         failures = []
@@ -86,7 +87,7 @@ async def demo_gate():
         failed = total - passed
         pass_rate = (passed / total) if total else 0.0
 
-        go = pass_rate >= 0.8  # demo 用 80% 门槛，更宽松
+        go = pass_rate >= 0.8  # Demo uses a more lenient 80% threshold
         return {
             "go": go,
             "exit_code": 0 if go else 1,
@@ -97,7 +98,7 @@ async def demo_gate():
                 "pass_rate": pass_rate,
             },
             "failures": failures[:10],
-            "message": "这是 demo 模式。注册后可以接入你自己的 Agent 数据。",
+            "message": "This is demo mode. Sign up to ingest your own Agent data.",
         }
     finally:
         db.close()

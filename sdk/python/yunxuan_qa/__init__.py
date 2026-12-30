@@ -1,19 +1,20 @@
-"""yunxuan-qa：Yunxuan Agent QA 官方 Python 接入包。
+"""yunxuan-qa: the official Python client for the Yunxuan Agent QA platform.
 
-三行代码把你的 Agent 执行轨迹上报到 QA 平台：
+Report your agent execution traces to the QA platform in three lines:
 
     from yunxuan_qa import QAClient
 
     qa = QAClient(api_key="sk-...", base_url="http://localhost:8765")
     qa.trace(
-        user_query="北京天气怎么样",
-        final_answer="北京明天晴，25℃",
+        user_query="How is the weather in Beijing?",
+        final_answer="Beijing sunny tomorrow, 25C",
         spans=[
-            {"span_type": "tool", "name": "weather", "input": {"city": "北京"}},
+            {"span_type": "tool", "name": "weather", "input": {"city": "Beijing"}},
         ],
     )
 
-零依赖，只用标准库 urllib，不引入 httpx/requests 到你的项目。
+Zero dependencies: only the standard library urllib; does not pull httpx/requests
+into your project.
 """
 from __future__ import annotations
 
@@ -25,12 +26,12 @@ from typing import Any
 
 
 class QAClient:
-    """QA 平台客户端。
+    """Client for the QA platform.
 
     Args:
-        api_key: 平台发的 API key（Bearer token）。
-        base_url: 平台地址，默认 http://localhost:8765。
-        timeout: 单次上报超时秒数，默认 10。
+        api_key: the platform-issued API key (Bearer token).
+        base_url: platform URL; defaults to http://localhost:8765.
+        timeout: per-request timeout in seconds; defaults to 10.
     """
 
     def __init__(
@@ -40,7 +41,7 @@ class QAClient:
         timeout: float = 10.0,
     ):
         if not api_key:
-            raise ValueError("api_key 不能为空")
+            raise ValueError("api_key must not be empty")
         self.api_key = api_key.strip()
         self.base_url = base_url.rstrip("/")
         self.timeout = timeout
@@ -58,28 +59,28 @@ class QAClient:
         total_cost_usd: float = 0.0,
         duration_ms: int | None = None,
     ) -> dict:
-        """上报一条完整 trace。
+        """Report a complete trace.
 
         Args:
-            user_query: 用户原始输入。
-            final_answer: Agent 最终输出。
-            spans: 执行步骤列表，每个 {span_type, name, input, output, latency_ms, tokens, error}。
-                   span_type ∈ {llm, tool, thought, action}。
-            external_id: 你自己的 trace id，幂等去重；不传则自动生成。
-            session_id: 多轮会话 id。
-            status: success / failure / error。
-            model: 跑这条 trace 的模型名（多模型对比用）。
-            total_tokens: 总 token 数。
-            total_cost_usd: 总成本美元。
-            duration_ms: 总耗时毫秒。
+            user_query: the user's original input.
+            final_answer: the agent's final output.
+            spans: list of execution steps, each {span_type, name, input, output, latency_ms, tokens, error}.
+                   span_type in {llm, tool, thought, action}.
+            external_id: your own trace id for idempotent dedup; auto-generated if omitted.
+            session_id: multi-turn session id.
+            status: success / failure / error.
+            model: name of the model that ran this trace (used for multi-model comparison).
+            total_tokens: total token count.
+            total_cost_usd: total cost in USD.
+            duration_ms: total wall-clock time in ms.
 
         Returns:
-            平台返回的 trace dict。
+            The trace dict returned by the platform.
         """
         if not external_id:
             external_id = f"auto-{int(time.time() * 1000)}"
 
-        # 自动给 spans 补 sequence（按传入顺序）
+        # Auto-fill sequence on spans (in the order provided)
         norm_spans = []
         for i, s in enumerate(spans or []):
             ns = dict(s)
@@ -111,7 +112,7 @@ class QAClient:
         min_pass_rate: float = 1.0,
         name: str = "",
     ) -> dict:
-        """触发一键上线门禁，返回 go/no-go 报告。"""
+        """Trigger a one-shot release gate and return the go/no-go report."""
         body = {"limit": limit, "min_pass_rate": min_pass_rate}
         if name:
             body["name"] = name
@@ -128,9 +129,9 @@ class QAClient:
                 return json.loads(resp.read().decode("utf-8"))
         except urllib.error.HTTPError as e:
             msg = e.read().decode("utf-8", errors="replace")
-            raise RuntimeError(f"QA 平台返回 {e.code}: {msg}") from e
+            raise RuntimeError(f"QA platform returned {e.code}: {msg}") from e
         except urllib.error.URLError as e:
-            raise RuntimeError(f"连不上 QA 平台 {url}: {e.reason}") from e
+            raise RuntimeError(f"cannot reach QA platform {url}: {e.reason}") from e
 
 
 __all__ = ["QAClient"]

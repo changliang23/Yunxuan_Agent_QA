@@ -1,7 +1,7 @@
-"""飞书机器人通知：门禁 fail 时自动推卡片到飞书群。
+"""Feishu bot notification: auto-push a card to the Feishu group when the gate fails.
 
-webhook URL 在 .env 配 FEISHU_WEBHOOK_URL（群里添加自定义机器人拿到）。
-不配则静默跳过（本地开发不打扰）。
+Configure the webhook URL in .env as FEISHU_WEBHOOK_URL (obtained by adding a custom bot to the group).
+If unset, this is silently skipped (no noise during local development).
 """
 from __future__ import annotations
 
@@ -16,7 +16,7 @@ logger = logging.getLogger(__name__)
 
 
 def _build_gate_card(payload: dict) -> dict:
-    """把 gate/run 的返回值转成飞书 interactive card。"""
+    """Convert the gate/run response into a Feishu interactive card."""
     go = payload.get("go", False)
     summary = payload.get("summary", {})
     reasons = payload.get("reasons", [])
@@ -28,9 +28,9 @@ def _build_gate_card(payload: dict) -> dict:
     passed = summary.get("passed", 0)
     failed = summary.get("failed", 0)
 
-    # 颜色：go 绿，no-go 红
+    # Color: green for go, red for no-go
     template = "green" if go else "red"
-    title = "🚀 上线门禁 GO" if go else "🚫 上线门禁 NO-GO"
+    title = "🚀 Release gate GO" if go else "🚫 Release gate NO-GO"
 
     elements: list[dict[str, Any]] = [
         {
@@ -38,9 +38,9 @@ def _build_gate_card(payload: dict) -> dict:
             "text": {
                 "tag": "lark_md",
                 "content": (
-                    f"**通过率：** {pass_rate:.0%}（{passed}/{total}）\n"
-                    f"**失败：** {failed} 条\n"
-                    f"**run_id：** {run_id}"
+                    f"**Pass rate:** {pass_rate:.0%} ({passed}/{total})\n"
+                    f"**Failed:** {failed}\n"
+                    f"**run_id:** {run_id}"
                 ),
             },
         },
@@ -52,25 +52,25 @@ def _build_gate_card(payload: dict) -> dict:
             "tag": "div",
             "text": {
                 "tag": "lark_md",
-                "content": "**判定原因：**\n" + "\n".join(f"• {r}" for r in reasons),
+                "content": "**Reasons:**\n" + "\n".join(f"• {r}" for r in reasons),
             },
         })
 
     if failures:
         elements.append({"tag": "hr"})
-        # 最多展示 8 条失败，避免卡片过长
+        # Show at most 8 failures to keep the card short
         shown = failures[:8]
         lines = []
         for f in shown:
             slug = f.get("slug", "?")
             reason = (f.get("reason") or "")[:120]
-            lines.append(f"• `{slug}` — {reason}")
+            lines.append(f"• `{slug}` - {reason}")
         more = len(failures) - len(shown)
         if more > 0:
-            lines.append(f"…还有 {more} 条，去 QA 平台看完整报告")
+            lines.append(f"...{more} more; see the QA platform for the full report")
         elements.append({
             "tag": "div",
-            "text": {"tag": "lark_md", "content": "**失败明细：**\n" + "\n".join(lines)},
+            "text": {"tag": "lark_md", "content": "**Failure details:**\n" + "\n".join(lines)},
         })
 
     return {
@@ -87,12 +87,12 @@ def _build_gate_card(payload: dict) -> dict:
 
 
 async def notify_gate_result(payload: dict) -> bool:
-    """门禁结果推飞书群。webhook 没配则返回 False 不报错。"""
+    """Push the gate result to the Feishu group. Returns False (without raising) if no webhook is configured."""
     if not settings.feishu_enabled:
         return False
     url = settings.feishu_webhook_url.strip()
     if not url:
-        logger.debug("feishu_webhook_url 未配置，跳过推送")
+        logger.debug("feishu_webhook_url not configured, skipping push")
         return False
 
     card = _build_gate_card(payload)
@@ -100,14 +100,14 @@ async def notify_gate_result(payload: dict) -> bool:
         async with httpx.AsyncClient(timeout=10.0) as client:
             resp = await client.post(url, json=card)
         if resp.status_code != 200:
-            logger.warning("飞书 webhook 返回 %s: %s", resp.status_code, resp.text[:200])
+            logger.warning("Feishu webhook returned %s: %s", resp.status_code, resp.text[:200])
             return False
         body = resp.json()
         if body.get("code") not in (0, None):
-            logger.warning("飞书返回错误: %s", body)
+            logger.warning("Feishu returned error: %s", body)
             return False
-        logger.info("飞书门禁卡片推送成功")
+        logger.info("Feishu gate card pushed successfully")
         return True
     except Exception as e:
-        logger.warning("飞书推送失败: %s", e)
+        logger.warning("Feishu push failed: %s", e)
         return False

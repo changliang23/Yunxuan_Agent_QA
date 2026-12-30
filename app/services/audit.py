@@ -1,12 +1,12 @@
-"""审计日志（从主项目移植，简化为 QA 平台关键操作）。
+"""Audit log (ported from the main project, simplified to key QA platform operations).
 
-记录：
-- golden case 创建/修改/删除
+Records:
+- golden case create/update/delete
 - bad case accept/reject
-- API key 创建/吊销
-- gate 触发结果
+- API key create/revoke
+- gate trigger results
 
-按天写 JSONL 文件，敏感字段自动脱敏。
+Writes daily JSONL files; sensitive fields are auto-redacted.
 """
 from __future__ import annotations
 
@@ -68,10 +68,10 @@ class AuditLogger:
             with open(day_file, "a", encoding="utf-8") as f:
                 f.write(json.dumps(entry, ensure_ascii=False) + "\n")
         except Exception as e:
-            logger.warning(f"写入审计日志失败: {e}")
+            logger.warning(f"failed to write audit log: {e}")
 
 
-# 模块级单例
+# Module-level singleton
 _audit_instance: AuditLogger | None = None
 
 

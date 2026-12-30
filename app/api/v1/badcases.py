@@ -8,6 +8,7 @@ from app.database import get_db
 from app.models import (
     BadCase, EvaluationResult, EvaluationRun, GoldenCase, Trace, Tenant,
 )
+from app.services.badcase_clustering import cluster_pending_badcases
 
 router = APIRouter(prefix="/badcases", tags=["badcases"])
 
@@ -147,6 +148,23 @@ class AcceptIn(BaseModel):
     description: str | None = None
     expected_tools: list[str] | None = None
     expected_final_answer_contains: list[str] | None = None
+
+
+@router.post("/cluster-triage")
+def cluster_triage(
+    tenant: Tenant = Depends(get_current_tenant),
+    db: Session = Depends(get_db),
+):
+    """Auto-cluster pending badcases (P1-1), return clusters sorted by size desc.
+
+    Same-root-cause badcases land in one bucket; triage handles a cluster at a time.
+    """
+    clusters = cluster_pending_badcases(db, tenant.id)
+    return {
+        "total_pending": sum(c["size"] for c in clusters),
+        "cluster_count": len(clusters),
+        "clusters": clusters,
+    }
 
 
 @router.post("/{bc_id}/accept")

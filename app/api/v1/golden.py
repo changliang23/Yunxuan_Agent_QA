@@ -46,6 +46,6 @@ def delete_case(
         .first()
     )
     if not case:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "case 不存在")
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "case not found")
     case.is_active = False
     db.commit()

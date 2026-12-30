@@ -1,4 +1,4 @@
-"""飞书门禁通知测试。"""
+"""Feishu gate notification tests."""
 from __future__ import annotations
 
 import json
@@ -14,17 +14,17 @@ def test_build_gate_card_no_go():
         "go": False,
         "run_id": 42,
         "summary": {"matched": 10, "passed": 3, "failed": 7, "pass_rate": 0.3, "total_traces": 10},
-        "reasons": ["通过率 30% 低于要求 100%"],
+        "reasons": ["pass rate 30% below required 100%"],
         "failures": [
-            {"slug": "security-1", "reason": "SQL 注入风险"},
-            {"slug": "buggy-2", "reason": "空栈 pop 未 raise"},
+            {"slug": "security-1", "reason": "SQL injection risk"},
+            {"slug": "buggy-2", "reason": "empty-stack pop did not raise"},
         ],
     }
     card = feishu_notify._build_gate_card(payload)
     assert card["msg_type"] == "interactive"
     assert card["card"]["header"]["template"] == "red"
     assert "NO-GO" in card["card"]["header"]["title"]["content"]
-    # 失败明细进卡片
+    # Failure details end up in the card
     body = json.dumps(card, ensure_ascii=False)
     assert "security-1" in body
     assert "buggy-2" in body
@@ -45,7 +45,7 @@ def test_build_gate_card_go():
 
 
 def test_failures_truncated():
-    """失败超过 8 条时截断，避免卡片过长。"""
+    """When there are more than 8 failures, truncate to keep the card short."""
     payload = {
         "go": False,
         "run_id": 1,
@@ -55,13 +55,13 @@ def test_failures_truncated():
     }
     card = feishu_notify._build_gate_card(payload)
     body = json.dumps(card, ensure_ascii=False)
-    # 截断提示
-    assert "还有 12 条" in body or "还有" in body
+    # Truncation notice
+    assert "12 more" in body or "more" in body
 
 
 @pytest.mark.asyncio
 async def test_notify_skips_when_no_webhook(monkeypatch):
-    """没配 webhook 时静默跳过，不报错。"""
+    """Silently skip without raising when no webhook is configured."""
     monkeypatch.setattr(feishu_notify.settings, "feishu_webhook_url", "")
     result = await feishu_notify.notify_gate_result({"go": False})
     assert result is False
@@ -69,12 +69,12 @@ async def test_notify_skips_when_no_webhook(monkeypatch):
 
 @pytest.mark.asyncio
 async def test_notify_sends_card(monkeypatch):
-    """配了 webhook 时发 POST。"""
+    """POST the card when a webhook is configured."""
     from unittest.mock import Mock
 
     monkeypatch.setattr(feishu_notify.settings, "feishu_webhook_url", "https://open.feishu.cn/hook/test")
 
-    # resp 是同步对象（httpx.Response.json() 同步返回）
+    # resp is a sync object (httpx.Response.json() returns synchronously)
     mock_resp = Mock()
     mock_resp.status_code = 200
     mock_resp.json.return_value = {"code": 0}
@@ -90,14 +90,14 @@ async def test_notify_sends_card(monkeypatch):
 
     assert result is True
     mock_client.post.assert_called_once()
-    # 验证发的是 interactive card
+    # Verify an interactive card was sent
     sent_json = mock_client.post.call_args.kwargs["json"]
     assert sent_json["msg_type"] == "interactive"
 
 
 @pytest.mark.asyncio
 async def test_notify_handles_feishu_error(monkeypatch):
-    """飞书返回非 200 不抛异常。"""
+    """A non-200 Feishu response does not raise."""
     from unittest.mock import Mock
 
     monkeypatch.setattr(feishu_notify.settings, "feishu_webhook_url", "https://open.feishu.cn/hook/test")

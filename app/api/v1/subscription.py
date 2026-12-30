@@ -1,4 +1,4 @@
-"""订阅 API：档位查询 + 微信支付下单（stub）。"""
+"""Subscription API: plan lookup + WeChat Pay checkout (stub)."""
 from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -15,7 +15,7 @@ router = APIRouter(prefix="/subscription", tags=["subscription"])
 
 @router.get("/plans")
 def list_plans():
-    """列出所有档位。"""
+    """List all plans."""
     return PLANS
 
 
@@ -24,10 +24,10 @@ def get_my_subscription(
     tenant: Tenant = Depends(get_current_tenant),
     db: Session = Depends(get_db),
 ):
-    """查询当前租户的订阅状态。"""
+    """Look up the current tenant's subscription status."""
     sub = db.query(Subscription).filter(Subscription.tenant_id == tenant.id).first()
     if not sub:
-        # 默认免费版
+        # Default to the free plan
         return {"plan": "free", "is_active": True, **PLANS["free"]}
     plan = PLANS.get(sub.plan, PLANS["free"])
     return {
@@ -48,9 +48,9 @@ def subscribe(
     tenant: Tenant = Depends(get_current_tenant),
     db: Session = Depends(get_db),
 ):
-    """下单订阅（stub：真实接微信支付时替换为 unifiedorder）。"""
+    """Place a subscription order (stub: replace with unifiedorder when wiring up real WeChat Pay)."""
     if payload.plan not in ("starter", "pro"):
-        raise HTTPException(400, "只能订阅 starter 或 pro")
+        raise HTTPException(400, "only starter or pro plans can be subscribed")
 
     sub = db.query(Subscription).filter(Subscription.tenant_id == tenant.id).first()
     if not sub:
@@ -60,7 +60,7 @@ def subscribe(
     sub.plan = payload.plan
     sub.is_active = True
     sub.current_period_end = datetime.now(timezone.utc) + timedelta(days=30)
-    # stub：真实场景这里调微信支付 unifiedorder 拿 prepay_id
+    # Stub: in production this calls WeChat Pay unifiedorder to obtain prepay_id
     sub.wechat_prepay_id = f"stub_{payload.plan}_{int(datetime.now(timezone.utc).timestamp())}"
     db.commit()
 
@@ -69,5 +69,5 @@ def subscribe(
         "plan": payload.plan,
         "price": PLANS[payload.plan]["price_monthly"],
         "prepay_id": sub.wechat_prepay_id,
-        "message": "（stub 模式）真实接入微信支付时，这里返回支付二维码链接",
+        "message": "(stub mode) when WeChat Pay is wired up, this returns the payment QR code link",
     }

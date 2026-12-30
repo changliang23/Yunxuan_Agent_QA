@@ -16,7 +16,7 @@ router = APIRouter(prefix="/langfuse", tags=["langfuse"])
 class LangfuseImportIn(BaseModel):
     public_key: str = Field(description="Langfuse public key")
     secret_key: str = Field(description="Langfuse secret key")
-    host: str | None = Field(default=None, description="Langfuse host，默认用配置里的")
+    host: str | None = Field(default=None, description="Langfuse host; defaults to the configured value")
     limit: int = Field(default=50, ge=1, le=100)
 
 
@@ -26,7 +26,7 @@ async def import_from_langfuse(
     tenant: Tenant = Depends(get_current_tenant),
     db: Session = Depends(get_db),
 ):
-    """从 Langfuse 拉最近 N 条 trace 导入到本系统。"""
+    """Pull the most recent N traces from Langfuse and import them into this system."""
     try:
         traces = await fetch_traces_from_langfuse(
             public_key=payload.public_key,
@@ -40,7 +40,7 @@ async def import_from_langfuse(
     imported = 0
     skipped = 0
     for t in traces:
-        # 幂等：同 external_id 跳过
+        # Idempotent: skip when the same external_id already exists
         existing = (
             db.query(Trace)
             .filter(Trace.tenant_id == tenant.id, Trace.external_id == t["external_id"])

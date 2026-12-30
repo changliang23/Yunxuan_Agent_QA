@@ -1,51 +1,55 @@
 # yunxuan-qa
 
-Yunxuan Agent QA 官方 Python 接入包。**零依赖**（只用标准库），三行代码把你的 Agent 执行轨迹上报到 QA 平台。
+The official Python client for the Yunxuan Agent QA platform. **Zero dependencies**
+(standard library only); report your agent execution traces to the QA platform in
+three lines of code.
 
-## 安装
+## Install
 
 ```bash
 pip install yunxuan-qa
 ```
 
-## 三行接入
+## Three-line quickstart
 
 ```python
 from yunxuan_qa import QAClient
 
-qa = QAClient(api_key="sk-你的key", base_url="https://qa.yunxuan.net.cn")
+qa = QAClient(api_key="sk-your-key", base_url="https://qa.yunxuan.net.cn")
 
 qa.trace(
-    user_query="北京明天天气怎么样",
-    final_answer="北京明天晴，25℃",
+    user_query="How is the weather in Beijing tomorrow?",
+    final_answer="Beijing sunny tomorrow, 25C",
     spans=[
-        {"span_type": "tool", "name": "weather", "input": {"city": "北京"}, "output": {"temp": 25}},
+        {"span_type": "tool", "name": "weather", "input": {"city": "Beijing"}, "output": {"temp": 25}},
     ],
     model="gpt-4",
     duration_ms=1200,
 )
 ```
 
-## 跑上线门禁
+## Run the release gate
 
 ```python
 report = qa.gate(limit=50, min_pass_rate=0.9)
 if report["go"]:
-    print("✅ 可以发布")
+    print("OK to release")
 else:
-    print("🚫 拦截发布：", report["reasons"])
+    print("Release blocked:", report["reasons"])
 ```
 
-## spans 字段
+## span fields
 
-| 字段 | 说明 |
+| Field | Description |
 |---|---|
 | `span_type` | `llm` / `tool` / `thought` / `action` |
-| `name` | 工具名或模型名 |
+| `name` | tool name or model name |
 | `input` / `output` | dict |
-| `latency_ms` / `tokens` | 可选 |
-| `error` | 报错信息（有则算工具失败） |
+| `latency_ms` / `tokens` | optional |
+| `error` | error message (if present, counts as a tool failure) |
 
-## 为什么零依赖
+## Why zero dependencies
 
-不把 httpx/requests 强加给你的项目——QA 上报是旁路，不该拖慢你的主依赖。出问题也只是上报失败，不影响你的 Agent 运行。
+We do not force httpx/requests onto your project. QA reporting is a side-channel;
+it should not bloat your main dependency tree. Even when it fails, only the report
+is lost -- your agent keeps running.

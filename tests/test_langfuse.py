@@ -1,4 +1,4 @@
-"""Langfuse connector 单元测试（mock httpx）。"""
+"""Langfuse connector unit tests (mocks httpx)."""
 from __future__ import annotations
 
 from unittest.mock import patch, MagicMock
@@ -35,8 +35,8 @@ def test_fetch_traces():
     client = LangfuseClient("https://cloud.langfuse.com", "pk", "sk")
     fake_data = {
         "data": [
-            {"id": "trace-1", "name": "test-query", "input": "北京天气", "status": "SUCCESS"},
-            {"id": "trace-2", "name": "another", "input": "上海天气", "status": "ERROR"},
+            {"id": "trace-1", "name": "test-query", "input": "Beijing weather", "status": "SUCCESS"},
+            {"id": "trace-2", "name": "another", "input": "Shanghai weather", "status": "ERROR"},
         ]
     }
     with patch.object(client._client, "get") as mock_get:
@@ -65,9 +65,9 @@ def test_fetch_observations():
 def test_map_langfuse_trace():
     lf_trace = {
         "id": "trace-123",
-        "name": "北京天气查询",
-        "input": "北京明天天气",
-        "output": "明天 12-15℃",
+        "name": "Beijing weather lookup",
+        "input": "Beijing weather tomorrow",
+        "output": "12-15°C tomorrow",
         "status": "SUCCESS",
         "totalTokens": 500,
         "totalCost": 0.002,
@@ -75,17 +75,17 @@ def test_map_langfuse_trace():
         "sessionId": "sess-abc",
     }
     lf_obs = [
-        {"type": "GENERATION", "name": "gpt-4o", "model": "gpt-4o", "input": {"q": "天气"}, "output": "12-15℃", "latency": 800},
-        {"type": "SPAN", "name": "search", "input": {"q": "北京天气"}, "output": {"temp": "12-15"}},
+        {"type": "GENERATION", "name": "gpt-4o", "model": "gpt-4o", "input": {"q": "weather"}, "output": "12-15°C", "latency": 800},
+        {"type": "SPAN", "name": "search", "input": {"q": "Beijing weather"}, "output": {"temp": "12-15"}},
     ]
 
     mapped = map_langfuse_trace(lf_trace, lf_obs)
 
     assert mapped["trace_fields"]["external_id"] == "trace-123"
-    assert mapped["trace_fields"]["user_query"] == "北京明天天气"
-    assert mapped["trace_fields"]["final_answer"] == "明天 12-15℃"
+    assert mapped["trace_fields"]["user_query"] == "Beijing weather tomorrow"
+    assert mapped["trace_fields"]["final_answer"] == "12-15°C tomorrow"
     assert mapped["trace_fields"]["status"] == "success"
-    assert mapped["trace_fields"]["model"] == "gpt-4o"  # 从 observation 提取
+    assert mapped["trace_fields"]["model"] == "gpt-4o"  # Extracted from an observation
     assert mapped["trace_fields"]["total_tokens"] == 500
 
     assert len(mapped["spans"]) == 2

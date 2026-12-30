@@ -1,4 +1,4 @@
-"""Flaky 检测 & 可靠性指标单元测试。"""
+"""Flaky detection & reliability metric unit tests."""
 from __future__ import annotations
 
 from datetime import datetime, timezone
@@ -34,34 +34,34 @@ def test_pass_power_k():
 
 
 def test_reliability_score():
-    # 全过：pass^k / pass@1 = 1.0 / 1.0 = 1.0
+    # All pass: pass^k / pass@1 = 1.0 / 1.0 = 1.0
     assert reliability_score([True, True, True]) == 1.0
-    # 2/3 过但不是全过：0 / 0.67 = 0.0
+    # 2/3 pass but not all-pass: 0 / 0.67 = 0.0
     assert reliability_score([True, False, True]) == 0.0
-    # 全挂：pass@1=0 → 0.0
+    # All fail: pass@1=0 -> 0.0
     assert reliability_score([False, False]) == 0.0
 
 
 def test_is_flaky():
-    # pass@1=0.67 但不是全过 → flaky
+    # pass@1=0.67 but not all-pass -> flaky
     assert is_flaky([True, False, True]) is True
-    # pass@1=1.0（全过）→ 不 flaky
+    # pass@1=1.0 (all pass) -> not flaky
     assert is_flaky([True, True, True]) is False
-    # pass@1=0.33（低于 min）→ 不 flaky（本来就过不了）
+    # pass@1=0.33 (below min) -> not flaky (it would not pass anyway)
     assert is_flaky([True, False, False]) is False
 
 
 def test_evaluate_reliability():
     histories = {
-        "case_a": [True, True, True, True, True],   # 全过 stable
+        "case_a": [True, True, True, True, True],   # all pass, stable
         "case_b": [True, False, True, False, True],  # flaky
-        "case_c": [False, False, False, False, False],  # 全挂
+        "case_c": [False, False, False, False, False],  # all fail
     }
     report = evaluate_reliability(histories)
     assert report.case_count == 3
     assert report.k_runs == 5
-    assert report.flaky_count == 1  # 只有 case_b
-    assert report.stable_count == 1  # 只有 case_a
+    assert report.flaky_count == 1  # Only case_b
+    assert report.stable_count == 1  # Only case_a
 
 
 # ---------- FlakyDetector ----------
@@ -84,7 +84,7 @@ def test_insufficient_data():
 
 def test_stable():
     det = FlakyDetector()
-    # 5 次全过，时长稳定
+    # 5 runs all pass; durations are stable
     history = [_sample(True, duration_ms=100 + i, idx=i) for i in range(5)]
     result = det.detect({"case_id": "stable", "history": history})
     assert result.verdict == FlakyVerdict.STABLE
@@ -93,7 +93,7 @@ def test_stable():
 
 def test_classic_flaky():
     det = FlakyDetector()
-    # 5 次：过-挂-过-挂-过，3/5 通过率，4 次翻转
+    # 5 runs: pass-fail-pass-fail-pass; 3/5 pass rate, 4 flips
     history = [
         _sample(True, idx=0),
         _sample(False, idx=1),
@@ -108,11 +108,11 @@ def test_classic_flaky():
 
 def test_flaky_when_loaded():
     det = FlakyDetector()
-    # 5 次全过，但时长抖动 10x（100ms vs 1000ms）
+    # 5 runs all pass, but durations jitter 10x (100ms vs 1000ms)
     history = [
         _sample(True, duration_ms=100, idx=0),
         _sample(True, duration_ms=105, idx=1),
-        _sample(True, duration_ms=1000, idx=2),  # 负载下变慢
+        _sample(True, duration_ms=1000, idx=2),  # Slower under load
         _sample(True, duration_ms=100, idx=3),
         _sample(True, duration_ms=110, idx=4),
     ]
@@ -123,7 +123,7 @@ def test_flaky_when_loaded():
 
 def test_consistently_failing():
     det = FlakyDetector()
-    # 5 次全挂 → 真 bug，不隔离
+    # 5 runs all fail -> real bug, not quarantined
     history = [_sample(False, idx=i) for i in range(5)]
     result = det.detect({"case_id": "bug", "history": history})
     assert result.verdict == FlakyVerdict.CONSISTENTLY_FAILING

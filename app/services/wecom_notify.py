@@ -1,7 +1,7 @@
-"""企业微信机器人通知：门禁 fail 时推 markdown 到企微群。
+"""WeCom bot notification: push markdown to the WeCom group when the gate fails.
 
-webhook URL 在 .env 配 WECOM_WEBHOOK_URL（企微群里添加机器人拿到）。
-不配则静默跳过。
+Configure the webhook URL in .env as WECOM_WEBHOOK_URL (obtained by adding a bot to the WeCom group).
+If unset, this is silently skipped.
 """
 from __future__ import annotations
 
@@ -15,7 +15,7 @@ logger = logging.getLogger(__name__)
 
 
 def _build_gate_markdown(payload: dict) -> dict:
-    """把 gate/run 返回值转成企微 markdown 消息。"""
+    """Convert the gate/run response into a WeCom markdown message."""
     go = payload.get("go", False)
     summary = payload.get("summary", {})
     reasons = payload.get("reasons", [])
@@ -27,31 +27,31 @@ def _build_gate_markdown(payload: dict) -> dict:
     passed = summary.get("passed", 0)
     failed = summary.get("failed", 0)
 
-    title = "🚀 上线门禁 GO" if go else "🚫 上线门禁 NO-GO"
+    title = "🚀 Release gate GO" if go else "🚫 Release gate NO-GO"
 
     lines = [
         f"## {title}",
         "",
-        f"**通过率：** {pass_rate:.0%}（{passed}/{total}）",
-        f"**失败：** {failed} 条",
-        f"**run_id：** {run_id}",
+        f"**Pass rate:** {pass_rate:.0%} ({passed}/{total})",
+        f"**Failed:** {failed}",
+        f"**run_id:** {run_id}",
     ]
 
     if reasons:
-        lines.extend(["", "**判定原因：**"])
+        lines.extend(["", "**Reasons:**"])
         for r in reasons:
             lines.append(f"> {r}")
 
     if failures:
-        lines.extend(["", "**失败明细：**"])
+        lines.extend(["", "**Failure details:**"])
         shown = failures[:8]
         for f in shown:
             slug = f.get("slug", "?")
             reason = (f.get("reason") or "")[:100]
-            lines.append(f"`{slug}` — {reason}")
+            lines.append(f"`{slug}` - {reason}")
         more = len(failures) - len(shown)
         if more > 0:
-            lines.append(f"_还有 {more} 条_")
+            lines.append(f"_{more} more_")
 
     return {
         "msgtype": "markdown",
@@ -60,10 +60,10 @@ def _build_gate_markdown(payload: dict) -> dict:
 
 
 async def notify_gate_result(payload: dict) -> bool:
-    """门禁结果推企微群。webhook 没配则返回 False。"""
+    """Push the gate result to the WeCom group. Returns False if no webhook is configured."""
     url = getattr(settings, "wecom_webhook_url", "").strip()
     if not url:
-        logger.debug("wecom_webhook_url 未配置，跳过推送")
+        logger.debug("wecom_webhook_url not configured, skipping push")
         return False
 
     msg = _build_gate_markdown(payload)
@@ -71,14 +71,14 @@ async def notify_gate_result(payload: dict) -> bool:
         async with httpx.AsyncClient(timeout=10.0) as client:
             resp = await client.post(url, json=msg)
         if resp.status_code != 200:
-            logger.warning("企微 webhook 返回 %s: %s", resp.status_code, resp.text[:200])
+            logger.warning("WeCom webhook returned %s: %s", resp.status_code, resp.text[:200])
             return False
         body = resp.json()
         if body.get("errcode") not in (0, None):
-            logger.warning("企微返回错误: %s", body)
+            logger.warning("WeCom returned error: %s", body)
             return False
-        logger.info("企微门禁消息推送成功")
+        logger.info("WeCom gate message pushed successfully")
         return True
     except Exception as e:
-        logger.warning("企微推送失败: %s", e)
+        logger.warning("WeCom push failed: %s", e)
         return False

@@ -1,4 +1,4 @@
-"""多模型对比单元测试。"""
+"""Multi-model comparison unit tests."""
 from __future__ import annotations
 
 from app.services.model_compare import (
@@ -11,19 +11,19 @@ from app.services.model_compare import (
 
 
 def test_fisher_no_difference():
-    # 50 pass / 50 fail 在两个模型间一样
+    # 50 pass / 50 fail is identical across the two models
     p = _fisher_exact_2x2(50, 50, 50, 50)
-    assert p > 0.05  # 不显著
+    assert p > 0.05  # Not significant
 
 
 def test_fisher_obvious_difference():
-    # 90 vs 60 pass，差异显著
+    # 90 vs 60 pass: the difference is significant
     p = _fisher_exact_2x2(90, 10, 60, 40)
     assert p < 0.05
 
 
 def test_fisher_small_sample():
-    # 小样本
+    # Small sample
     p = _fisher_exact_2x2(5, 5, 5, 5)
     assert 0.0 < p <= 1.0
 
@@ -56,7 +56,7 @@ def test_rank_models_order():
     ]
     ranked = rank_models(results)
     assert ranked[0]["rank"] == 1
-    # 第一名应该是综合分最高的
+    # The top-ranked entry should have the highest composite score
     scores = [r["score"] for r in ranked]
     assert scores == sorted(scores, reverse=True)
 

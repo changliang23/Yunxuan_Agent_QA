@@ -1,10 +1,10 @@
-"""Langfuse connector：从 Langfuse 拉最近 N 条 trace，零迁移成本导入。
+"""Langfuse connector: pull the most recent N traces from Langfuse with zero migration cost.
 
-大多数 AI 团队已经在用 Langfuse。这个 connector 让他们不用改代码上报，
-直接从 Langfuse 读数据到我们的门禁系统。
+Most AI teams already use Langfuse. This connector lets them ingest data directly
+from Langfuse into our gate system without changing their reporting code.
 
 Langfuse API: GET /api/public/traces?limit=N&page=0
-认证: Basic Auth (public_key:secret_key)
+Auth: Basic Auth (public_key:secret_key)
 """
 from __future__ import annotations
 
@@ -24,9 +24,9 @@ async def fetch_traces_from_langfuse(
     host: str | None = None,
     limit: int = 50,
 ) -> list[dict[str, Any]]:
-    """从 Langfuse 拉最近 N 条 trace。
+    """Pull the most recent N traces from Langfuse.
 
-    返回标准化格式: [{external_id, user_query, final_answer, status, model, spans}]
+    Returns a normalized format: [{external_id, user_query, final_answer, status, model, spans}]
     """
     host = (host or settings.langfuse_host).rstrip("/")
     url = f"{host}/api/public/traces"
@@ -42,7 +42,7 @@ async def fetch_traces_from_langfuse(
 
     traces = []
     for t in data.get("data", []):
-        # Langfuse trace -> 我们的格式
+        # Langfuse trace -> our format
         spans = []
         for obs in t.get("observations", []):
             span_type = "tool" if obs.get("type") == "SPAN" else "llm"
@@ -69,5 +69,5 @@ async def fetch_traces_from_langfuse(
             "spans": spans,
         })
 
-    logger.info("从 Langfuse 拉了 %d 条 trace", len(traces))
+    logger.info("pulled %d traces from Langfuse", len(traces))
     return traces

@@ -11,7 +11,12 @@ from app.api.deps import get_current_tenant
 from app.database import get_db
 from app.models import GoldenCase, Tenant
 from app.services.audit import get_audit_logger
-from app.services.synthetic import SyntheticRequest, generate_cases
+from app.services.synthetic import (
+    MatrixRequest,
+    SyntheticRequest,
+    build_matrix_skeleton,
+    generate_cases,
+)
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/synthetic", tags=["synthetic"])
@@ -60,7 +65,7 @@ async def api_generate(
     if req.import_to_golden and result.cases:
         for c in result.cases:
             slug = c["case_id"]
-            # 同 tenant 去重
+            # Deduplicate within the same tenant
             existing = (
                 db.query(GoldenCase)
                 .filter(
@@ -90,7 +95,7 @@ async def api_generate(
         get_audit_logger().log(
             "synthetic_imported",
             tenant_id=tenant.id,
-            description=f"合成生成并入库 {len(imported)} 条",
+            description=f"Generated and ingested {len(imported)} synthetic cases",
             details={"count": len(imported), "domain": req.domain_description[:100]},
         )
 
@@ -100,5 +105,72 @@ async def api_generate(
         "rejected": result.rejected,
         "cases": result.cases,
         "errors": result.errors[:10],
+        "imported": imported,
+    }
+
+
+class MatrixRequestApi(BaseModel):
+    """prompt x intent x tool matrix generation request (P1-3)."""
+    intents: list[str]
+    tools_by_intent: dict[str, list[str]] | None = None
+    prompt_names: list[str] = []
+    variants_per_cell: int = 1
+    import_to_golden: bool = False
+
+
+@router.post("/matrix")
+def api_matrix(
+    req: MatrixRequestApi,
+    tenant: Tenant = Depends(get_current_tenant),
+    db: Session = Depends(get_db),
+):
+    """Produce prompt x intent x tool matrix case skeletons.
+
+    Each (prompt version x intent x tool set) cross cell gets at least one case,
+    preventing the coverage blind spot of only testing happy-path intents. No LLM, pure skeleton.
+    """
+    if not req.intents:
+        raise HTTPException(400, "intents must not be empty")
+
+    skeleton = build_matrix_skeleton(MatrixRequest(
+        intents=req.intents,
+        tools_by_intent=req.tools_by_intent,
+        prompt_names=req.prompt_names,
+        variants_per_cell=req.variants_per_cell,
+    ))
+
+    imported = []
+    if req.import_to_golden:
+        for c in skeleton:
+            slug = c["case_id"]
+            existing = (
+                db.query(GoldenCase)
+                .filter(
+                    GoldenCase.tenant_id == tenant.id,
+                    GoldenCase.slug == slug,
+                    GoldenCase.is_active.is_(True),
+                )
+                .first()
+            )
+            if existing:
+                continue
+            db.add(GoldenCase(
+                tenant_id=tenant.id,
+                slug=slug,
+                description=c["description"],
+                user_query=c["user_query"],
+                expected_tools=c["expected_tools"],
+                expected_final_answer_contains=c["expected_final_answer_contains"],
+                expected_judge_criteria=c["expected_judge_criteria"],
+                category="matrix",
+                tags=c["tags"],
+            ))
+            imported.append(slug)
+        db.commit()
+
+    return {
+        "cells": len(skeleton),
+        "intents": req.intents,
+        "cases": skeleton,
         "imported": imported,
     }

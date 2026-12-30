@@ -16,8 +16,8 @@ def ingest_trace(
     tenant: Tenant = Depends(get_current_tenant),
     db: Session = Depends(get_db),
 ):
-    """接收外部 Agent 上报的一条完整 trace。"""
-    # 幂等：同 external_id 重复上报直接返回已有记录
+    """Receive one complete trace reported by an external Agent."""
+    # Idempotent: repeated reports of the same external_id return the existing record
     existing = (
         db.query(Trace)
         .filter(Trace.tenant_id == tenant.id, Trace.external_id == payload.external_id)
@@ -54,7 +54,7 @@ def ingest_trace(
             error=span.error,
         ))
 
-    # 自动算质量分（需要 spans 已在 session 里）
+    # Auto-compute quality score (requires spans to already be in the session)
     db.flush()
     trace.quality_score = compute_quality_score(trace)
 
@@ -69,7 +69,7 @@ def list_traces(
     tenant: Tenant = Depends(get_current_tenant),
     db: Session = Depends(get_db),
 ):
-    """列出当前 tenant 的最近 traces。"""
+    """List the most recent traces for the current tenant."""
     return (
         db.query(Trace)
         .filter(Trace.tenant_id == tenant.id)

@@ -26,9 +26,9 @@ def test_list_industries():
     assert "legal" in ids
     for ind in inds:
         assert ind["case_count"] > 0
-        # English edition: names must not be Chinese
+        # English edition: names must not contain CJK characters
         name = ind["name"]
-        assert not any("一" <= ch <= "鿿" for ch in name), f"Chinese residue in industry name: {name}"
+        assert not any("\u4e00" <= ch <= "\u9fff" for ch in name), f"Chinese residue in industry name: {name}"
 
 
 def test_get_weather_cases():
